@@ -15,6 +15,44 @@ export const Version = Type.Literal(VERSION, {
 			.source
 })
 
+const ExpansionIdList = (description: string) =>
+	Type.Array(Type.Ref('ExpansionId'), { uniqueItems: true, description })
+
+const requiredExpansionsDescription =
+	'Expansions that must be loaded alongside this package. Its content (for example `replaces`, `enhances` or links) targets them, and it does not work as written without them. Each must be an expansion of the same ruleset as this package.'
+
+const optionalExpansionsDescription =
+	'Expansions that this package has extra content for. Content that targets them applies only when they are loaded, and matches nothing otherwise. Each must be an expansion of the same ruleset as this package.'
+
+export const ExpansionDependencies = Type.Object(
+	{
+		required: Type.Optional(ExpansionIdList(requiredExpansionsDescription)),
+		optional: Type.Optional(ExpansionIdList(optionalExpansionsDescription))
+	},
+	{
+		$id: 'ExpansionDependencies',
+		additionalProperties: false,
+		description:
+			"Other expansions this expansion's content depends on, beyond its ruleset. When this is omitted, the package declares no dependencies."
+	}
+)
+export type ExpansionDependencies = Static<typeof ExpansionDependencies>
+
+export const RulesetExpansionDependencies = Type.Object(
+	{
+		optional: Type.Optional(ExpansionIdList(optionalExpansionsDescription))
+	},
+	{
+		$id: 'RulesetExpansionDependencies',
+		additionalProperties: false,
+		description:
+			"Expansions this ruleset has extra content for. A ruleset stands alone, so it can't require an expansion. When this is omitted, the package declares no dependencies."
+	}
+)
+export type RulesetExpansionDependencies = Static<
+	typeof RulesetExpansionDependencies
+>
+
 const RulesPackageBase = Type.Object({
 	_id: Type.Ref('RulesPackageId'),
 	type: Type.String(),
@@ -94,7 +132,10 @@ export const Ruleset = Assign(
 	Type.Object({
 		_id: Type.Ref('RulesetId'),
 		type: Type.Literal('ruleset'),
-		rules: Utils.setSourceOptional(Type.Ref(Rules.Rules))
+		rules: Utils.setSourceOptional(Type.Ref(Rules.Rules)),
+		expansion_dependencies: Type.Optional(
+			Type.Ref(RulesetExpansionDependencies)
+		)
 	}),
 	{
 		$id: 'Ruleset',
@@ -112,7 +153,8 @@ export const Expansion = Assign(
 		_id: Type.Ref('ExpansionId'),
 		type: Type.Literal('expansion'),
 		ruleset: Type.Ref('RulesetId'),
-		rules: Type.Optional(Type.Ref(Rules.RulesExpansion))
+		rules: Type.Optional(Type.Ref(Rules.RulesExpansion)),
+		expansion_dependencies: Type.Optional(Type.Ref(ExpansionDependencies))
 	}),
 	{
 		additionalProperties: true,

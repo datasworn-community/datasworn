@@ -826,7 +826,8 @@ function inMemoryRuleset(
 async function writeMinimalExpansion(
 	sourceDir: string,
 	id: string,
-	ruleset: string
+	ruleset: string,
+	extra: Record<string, unknown> = {}
 ) {
 	await mkdir(sourceDir, { recursive: true })
 	await writeFile(
@@ -848,7 +849,8 @@ async function writeMinimalExpansion(
 			oracles: {},
 			moves: {},
 			assets: {},
-			truths: {}
+			truths: {},
+			...extra
 		})}\n`
 	)
 }
@@ -1236,5 +1238,144 @@ describe('validateIdRefs (cross-package preloading)', () => {
 
 		expect(report.unreachable.has('rarity:base/relic')).toBe(true)
 		expect(report.valid.size).toBe(0)
+	})
+})
+
+describe('expansion_dependencies schema', () => {
+	test('keeps an expansion\'s required and optional expansions in the built package', async () => {
+		const workDir = await mkdtemp(path.join(tmpdir(), 'datasworn-build-'))
+		const sourceDir = path.join(workDir, 'source')
+		await writeMinimalExpansion(sourceDir, 'fixture', 'base', {
+			expansion_dependencies: { required: ['delve'], optional: ['lodestar'] }
+		})
+
+		const result = await buildRulesPackage({
+			id: 'fixture',
+			type: 'expansion',
+			source: sourceDir,
+			outDir: path.join(workDir, 'out')
+		})
+
+		expect(result.data.expansion_dependencies).toEqual({
+			required: ['delve'],
+			optional: ['lodestar']
+		})
+	})
+
+	test('accepts an empty expansion_dependencies object', async () => {
+		const workDir = await mkdtemp(path.join(tmpdir(), 'datasworn-build-'))
+		const sourceDir = path.join(workDir, 'source')
+		await writeMinimalExpansion(sourceDir, 'fixture', 'base', {
+			expansion_dependencies: {}
+		})
+
+		const result = await buildRulesPackage({
+			id: 'fixture',
+			type: 'expansion',
+			source: sourceDir,
+			outDir: path.join(workDir, 'out')
+		})
+
+		expect(result.data.expansion_dependencies).toEqual({})
+	})
+
+	test('leaves expansion_dependencies out when the source omits it', async () => {
+		const workDir = await mkdtemp(path.join(tmpdir(), 'datasworn-build-'))
+		const sourceDir = path.join(workDir, 'source')
+		await writeMinimalExpansion(sourceDir, 'fixture', 'base')
+
+		const result = await buildRulesPackage({
+			id: 'fixture',
+			type: 'expansion',
+			source: sourceDir,
+			outDir: path.join(workDir, 'out')
+		})
+
+		expect(result.data).not.toHaveProperty('expansion_dependencies')
+	})
+
+	test('keeps a ruleset\'s optional expansions in the built package', async () => {
+		const workDir = await mkdtemp(path.join(tmpdir(), 'datasworn-build-'))
+		const sourceDir = path.join(workDir, 'source')
+		await writeMinimalRuleset(sourceDir, 'fixture', {
+			expansion_dependencies: { optional: ['delve'] }
+		})
+
+		const result = await buildRulesPackage({
+			id: 'fixture',
+			type: 'ruleset',
+			source: sourceDir,
+			outDir: path.join(workDir, 'out')
+		})
+
+		expect(result.data.expansion_dependencies).toEqual({ optional: ['delve'] })
+	})
+
+	test('rejects required expansions on a ruleset', async () => {
+		const workDir = await mkdtemp(path.join(tmpdir(), 'datasworn-build-'))
+		const sourceDir = path.join(workDir, 'source')
+		await writeMinimalRuleset(sourceDir, 'fixture', {
+			expansion_dependencies: { required: ['delve'] }
+		})
+
+		await expect(
+			buildRulesPackage({
+				id: 'fixture',
+				type: 'ruleset',
+				source: sourceDir,
+				outDir: path.join(workDir, 'out')
+			})
+		).rejects.toThrow('source validation failed')
+	})
+
+	test('rejects an unknown key in expansion_dependencies', async () => {
+		const workDir = await mkdtemp(path.join(tmpdir(), 'datasworn-build-'))
+		const sourceDir = path.join(workDir, 'source')
+		await writeMinimalExpansion(sourceDir, 'fixture', 'base', {
+			expansion_dependencies: { requires: ['delve'] }
+		})
+
+		await expect(
+			buildRulesPackage({
+				id: 'fixture',
+				type: 'expansion',
+				source: sourceDir,
+				outDir: path.join(workDir, 'out')
+			})
+		).rejects.toThrow('source validation failed')
+	})
+
+	test('rejects a listed expansion that is not a package ID', async () => {
+		const workDir = await mkdtemp(path.join(tmpdir(), 'datasworn-build-'))
+		const sourceDir = path.join(workDir, 'source')
+		await writeMinimalExpansion(sourceDir, 'fixture', 'base', {
+			expansion_dependencies: { optional: ['Not An Id'] }
+		})
+
+		await expect(
+			buildRulesPackage({
+				id: 'fixture',
+				type: 'expansion',
+				source: sourceDir,
+				outDir: path.join(workDir, 'out')
+			})
+		).rejects.toThrow('source validation failed')
+	})
+
+	test('rejects the same expansion listed twice', async () => {
+		const workDir = await mkdtemp(path.join(tmpdir(), 'datasworn-build-'))
+		const sourceDir = path.join(workDir, 'source')
+		await writeMinimalExpansion(sourceDir, 'fixture', 'base', {
+			expansion_dependencies: { required: ['delve', 'delve'] }
+		})
+
+		await expect(
+			buildRulesPackage({
+				id: 'fixture',
+				type: 'expansion',
+				source: sourceDir,
+				outDir: path.join(workDir, 'out')
+			})
+		).rejects.toThrow('source validation failed')
 	})
 })
