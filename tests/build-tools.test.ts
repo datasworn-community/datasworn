@@ -14,6 +14,7 @@ import {
 	validateDiceRange,
 	validateOracleCollection,
 	validateOracleRollable,
+	validateExpansionDependencies,
 	validateIdRefs
 } from '@datasworn-community/build-tools'
 import {
@@ -1607,5 +1608,294 @@ describe('expansion_dependencies from build config', () => {
 		).rejects.toThrow(
 			'base: dependency unknown is neither built in this repo nor listed in publishDependencies'
 		)
+	})
+})
+
+function pathAssets(): Record<string, unknown> {
+	return {
+		path: {
+			name: 'Path Assets',
+			type: 'asset_collection',
+			_source: sourceInfo,
+			contents: {
+				wayfinder: {
+					name: 'Wayfinder',
+					type: 'asset',
+					category: 'Path',
+					_source: sourceInfo,
+					abilities: [{ text: 'You find the way.' }]
+				}
+			}
+		}
+	}
+}
+
+function linkTo(id: string): Record<string, unknown> {
+	return { description: `See [the target](datasworn:${id}).` }
+}
+
+interface DependencyFixture {
+	id: string
+	type: 'ruleset' | 'expansion'
+	ruleset?: string
+	extra?: Record<string, unknown>
+	dependencies?: string[]
+	optionalDependencies?: string[]
+}
+
+async function buildDependencyFixtures(fixtures: DependencyFixture[]) {
+	const workDir = await mkdtemp(path.join(tmpdir(), 'datasworn-content-'))
+	const packages = []
+	for (const fixture of fixtures) {
+		const source = path.join(workDir, 'source', fixture.id)
+		if (fixture.type === 'ruleset')
+			await writeMinimalRuleset(source, fixture.id, fixture.extra)
+		else
+			await writeMinimalExpansion(
+				source,
+				fixture.id,
+				fixture.ruleset ?? 'base',
+				fixture.extra
+			)
+		packages.push({
+			id: fixture.id,
+			type: fixture.type,
+			source,
+			packageName: `@datasworn-community/${fixture.id.replaceAll('_', '-')}`,
+			schemaLine,
+			dependencies: fixture.dependencies,
+			optionalDependencies: fixture.optionalDependencies
+		})
+	}
+
+	return buildContentPackages({
+		outDir: path.join(workDir, 'datasworn'),
+		packageOutDir: path.join(workDir, 'packages'),
+		repository,
+		packages
+	})
+}
+
+const baseRuleset: DependencyFixture = { id: 'base', type: 'ruleset' }
+const delveExpansion: DependencyFixture = {
+	id: 'delve',
+	type: 'expansion',
+	extra: { assets: pathAssets() },
+	dependencies: ['base']
+}
+
+describe('expansion_dependencies checks', () => {
+	test('builds when references point into a required expansion', async () => {
+		const result = await buildDependencyFixtures([
+			baseRuleset,
+			delveExpansion,
+			{
+				id: 'ironsmith',
+				type: 'expansion',
+				extra: linkTo('asset:delve/path/wayfinder'),
+				dependencies: ['base', 'delve']
+			}
+		])
+
+		const ironsmith = result.results.find(({ config }) => config.id === 'ironsmith')
+		expect(ironsmith?.data.expansion_dependencies).toEqual({ required: ['delve'] })
+		expect(ironsmith?.warnings).toEqual([])
+	})
+
+	test('rejects a reference into an expansion that expansion_dependencies does not list', async () => {
+		await expect(
+			buildDependencyFixtures([
+				baseRuleset,
+				delveExpansion,
+				{ id: 'lodestar', type: 'expansion', dependencies: ['base'] },
+				{
+					id: 'ironsmith',
+					type: 'expansion',
+					extra: linkTo('asset:delve/path/wayfinder'),
+					dependencies: ['base', 'lodestar']
+				}
+			])
+		).rejects.toThrow(
+			"ironsmith: references delve, which expansion_dependencies doesn't list:\n  asset:delve/path/wayfinder"
+		)
+	})
+
+	test('allows a wildcard package ID in a reference', async () => {
+		const result = await buildDependencyFixtures([
+			baseRuleset,
+			delveExpansion,
+			{ id: 'lodestar', type: 'expansion', dependencies: ['base'] },
+			{
+				id: 'ironsmith',
+				type: 'expansion',
+				extra: linkTo('asset:*/path/wayfinder'),
+				dependencies: ['base', 'lodestar']
+			}
+		])
+
+		expect(result.buildOrder).toContain('ironsmith')
+	})
+
+	test('warns, without failing, when a package without the field references another expansion', async () => {
+		const result = await buildDependencyFixtures([
+			baseRuleset,
+			delveExpansion,
+			{
+				id: 'ironsmith',
+				type: 'expansion',
+				extra: linkTo('asset:delve/path/wayfinder'),
+				dependencies: ['base']
+			}
+		])
+
+		const ironsmith = result.results.find(({ config }) => config.id === 'ironsmith')
+		expect(ironsmith?.data).not.toHaveProperty('expansion_dependencies')
+		expect(ironsmith?.warnings).toEqual([
+			'ironsmith: references delve without listing it in expansion_dependencies'
+		])
+	})
+
+	test('builds a ruleset that lists an expansion it references as optional', async () => {
+		const result = await buildDependencyFixtures([
+			{
+				id: 'base',
+				type: 'ruleset',
+				extra: linkTo('asset:delve/path/wayfinder'),
+				optionalDependencies: ['delve']
+			},
+			delveExpansion
+		])
+
+		const base = result.results.find(({ config }) => config.id === 'base')
+		expect(base?.data.expansion_dependencies).toEqual({ optional: ['delve'] })
+		expect(base?.warnings).toEqual([])
+	})
+
+	test('rejects a listed package that is a ruleset', async () => {
+		await expect(
+			buildDependencyFixtures([
+				baseRuleset,
+				{ id: 'other', type: 'ruleset' },
+				{
+					id: 'ironsmith',
+					type: 'expansion',
+					dependencies: ['base', 'other']
+				}
+			])
+		).rejects.toThrow(
+			'ironsmith: expansion_dependencies lists other, which is a ruleset, not an expansion'
+		)
+	})
+
+	test('rejects a listed expansion of another ruleset', async () => {
+		await expect(
+			buildDependencyFixtures([
+				baseRuleset,
+				{ id: 'starforged', type: 'ruleset' },
+				{
+					id: 'sundered_isles',
+					type: 'expansion',
+					ruleset: 'starforged',
+					dependencies: ['starforged']
+				},
+				{
+					id: 'ironsmith',
+					type: 'expansion',
+					dependencies: ['base', 'sundered_isles']
+				}
+			])
+		).rejects.toThrow(
+			'ironsmith: expansion_dependencies lists sundered_isles, which is an expansion of starforged, not of base'
+		)
+	})
+
+	test('rejects a package that lists itself', async () => {
+		await expect(
+			buildDependencyFixtures([
+				baseRuleset,
+				{
+					id: 'ironsmith',
+					type: 'expansion',
+					extra: { expansion_dependencies: { optional: ['ironsmith'] } },
+					dependencies: ['base']
+				}
+			])
+		).rejects.toThrow('ironsmith: expansion_dependencies lists the package itself')
+	})
+
+	test('allows a reference into an optional expansion that is not loaded', async () => {
+		const workDir = await mkdtemp(path.join(tmpdir(), 'datasworn-build-'))
+		const sourceDir = path.join(workDir, 'source')
+		await writeMinimalExpansion(sourceDir, 'ironsmith', 'base', {
+			...linkTo('asset:lodestar/path/wayfinder'),
+			expansion_dependencies: { optional: ['lodestar'] }
+		})
+
+		const result = await buildRulesPackage({
+			id: 'ironsmith',
+			type: 'expansion',
+			source: sourceDir,
+			outDir: path.join(workDir, 'out')
+		})
+
+		expect(result.idRefs.unreachable).toEqual(
+			new Set(['asset:lodestar/path/wayfinder'])
+		)
+		expect(result.warnings).toEqual([])
+	})
+
+	test('rejects a reference that matches nothing in a loaded optional expansion', async () => {
+		await expect(
+			buildDependencyFixtures([
+				baseRuleset,
+				delveExpansion,
+				{
+					id: 'ironsmith',
+					type: 'expansion',
+					extra: linkTo('asset:delve/path/missing'),
+					dependencies: ['base'],
+					optionalDependencies: ['delve']
+				}
+			])
+		).rejects.toThrow(
+			'ironsmith: 1 unresolved ID reference(s):\n  asset:delve/path/missing'
+		)
+	})
+
+	test('rejects a reference into a required expansion that is not loaded', async () => {
+		const workDir = await mkdtemp(path.join(tmpdir(), 'datasworn-build-'))
+		const sourceDir = path.join(workDir, 'source')
+		await writeMinimalExpansion(sourceDir, 'ironsmith', 'base', {
+			...linkTo('asset:delve/path/wayfinder'),
+			expansion_dependencies: { required: ['delve'] }
+		})
+
+		await expect(
+			buildRulesPackage({
+				id: 'ironsmith',
+				type: 'expansion',
+				source: sourceDir,
+				outDir: path.join(workDir, 'out')
+			})
+		).rejects.toThrow(
+			'ironsmith: 1 unresolved ID reference(s):\n  asset:delve/path/wayfinder'
+		)
+	})
+
+	test('reports problems through the portable validator export', () => {
+		const data = {
+			_id: 'ironsmith',
+			type: 'expansion',
+			ruleset: 'base',
+			description: 'See [the target](datasworn:asset:delve/path/wayfinder).',
+			expansion_dependencies: { optional: ['lodestar'] }
+		} as unknown as Datasworn.Expansion
+
+		expect(validateExpansionDependencies(data, {})).toEqual({
+			errors: [
+				"ironsmith: references delve, which expansion_dependencies doesn't list:\n  asset:delve/path/wayfinder"
+			],
+			warnings: []
+		})
 	})
 })
