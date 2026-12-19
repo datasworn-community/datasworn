@@ -30,8 +30,16 @@ export interface RulesPackageBuildConfig {
 	 * IDs of other rules packages this one references (e.g. an expansion's
 	 * ruleset). The multi-package builder preloads their built output so
 	 * cross-package ID references resolve; declaration order does not matter.
+	 * For an expansion, every entry except its ruleset also fills the built
+	 * package's `expansion_dependencies.required`.
 	 */
 	dependencies?: string[]
+	/**
+	 * IDs of expansions this package has optional content for. They fill the
+	 * built package's `expansion_dependencies.optional`, and they don't affect
+	 * build order.
+	 */
+	optionalDependencies?: string[]
 }
 
 export interface BuildRulesPackageOptions {
@@ -142,7 +150,9 @@ export async function buildRulesPackage(
 
 	const { data } = assembleRulesPackage(sources, validators, {
 		id: normalizedConfig.id,
-		type: normalizedConfig.type
+		type: normalizedConfig.type,
+		dependencies: normalizedConfig.dependencies,
+		optionalDependencies: normalizedConfig.optionalDependencies
 	})
 
 	// Validate ID references against a tree of this package plus any preloaded

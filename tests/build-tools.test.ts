@@ -1379,3 +1379,233 @@ describe('expansion_dependencies schema', () => {
 		).rejects.toThrow('source validation failed')
 	})
 })
+
+describe('expansion_dependencies from build config', () => {
+	test('fills required with an expansion\'s dependencies other than its ruleset', async () => {
+		const workDir = await mkdtemp(path.join(tmpdir(), 'datasworn-build-'))
+		const sourceDir = path.join(workDir, 'source')
+		await writeMinimalExpansion(sourceDir, 'fixture', 'base')
+
+		const result = await buildRulesPackage({
+			id: 'fixture',
+			type: 'expansion',
+			source: sourceDir,
+			outDir: path.join(workDir, 'out'),
+			dependencies: ['base', 'delve']
+		})
+
+		expect(result.data.expansion_dependencies).toEqual({ required: ['delve'] })
+	})
+
+	test('fills optional from optionalDependencies', async () => {
+		const workDir = await mkdtemp(path.join(tmpdir(), 'datasworn-build-'))
+		const sourceDir = path.join(workDir, 'source')
+		await writeMinimalExpansion(sourceDir, 'fixture', 'base')
+
+		const result = await buildRulesPackage({
+			id: 'fixture',
+			type: 'expansion',
+			source: sourceDir,
+			outDir: path.join(workDir, 'out'),
+			dependencies: ['base'],
+			optionalDependencies: ['lodestar']
+		})
+
+		expect(result.data.expansion_dependencies).toEqual({ optional: ['lodestar'] })
+	})
+
+	test('leaves the field out when an expansion depends only on its ruleset', async () => {
+		const workDir = await mkdtemp(path.join(tmpdir(), 'datasworn-build-'))
+		const sourceDir = path.join(workDir, 'source')
+		await writeMinimalExpansion(sourceDir, 'fixture', 'base')
+
+		const result = await buildRulesPackage({
+			id: 'fixture',
+			type: 'expansion',
+			source: sourceDir,
+			outDir: path.join(workDir, 'out'),
+			dependencies: ['base']
+		})
+
+		expect(result.data).not.toHaveProperty('expansion_dependencies')
+	})
+
+	test('does not turn a ruleset\'s dependencies into required expansions', async () => {
+		const workDir = await mkdtemp(path.join(tmpdir(), 'datasworn-build-'))
+		const sourceDir = path.join(workDir, 'source')
+		await writeMinimalRuleset(sourceDir, 'fixture')
+
+		const result = await buildRulesPackage({
+			id: 'fixture',
+			type: 'ruleset',
+			source: sourceDir,
+			outDir: path.join(workDir, 'out'),
+			dependencies: ['base'],
+			optionalDependencies: ['delve']
+		})
+
+		expect(result.data.expansion_dependencies).toEqual({ optional: ['delve'] })
+	})
+
+	test('adds config dependencies to the lists the source declares', async () => {
+		const workDir = await mkdtemp(path.join(tmpdir(), 'datasworn-build-'))
+		const sourceDir = path.join(workDir, 'source')
+		await writeMinimalExpansion(sourceDir, 'fixture', 'base', {
+			expansion_dependencies: { required: ['delve'], optional: ['lodestar'] }
+		})
+
+		const result = await buildRulesPackage({
+			id: 'fixture',
+			type: 'expansion',
+			source: sourceDir,
+			outDir: path.join(workDir, 'out'),
+			dependencies: ['base', 'delve', 'giveaways'],
+			optionalDependencies: ['lodestar', 'ironsmith']
+		})
+
+		expect(result.data.expansion_dependencies).toEqual({
+			required: ['delve', 'giveaways'],
+			optional: ['lodestar', 'ironsmith']
+		})
+	})
+
+	test('rejects an expansion listed as both required and optional', async () => {
+		const workDir = await mkdtemp(path.join(tmpdir(), 'datasworn-build-'))
+		const sourceDir = path.join(workDir, 'source')
+		await writeMinimalExpansion(sourceDir, 'fixture', 'base')
+
+		await expect(
+			buildRulesPackage({
+				id: 'fixture',
+				type: 'expansion',
+				source: sourceDir,
+				outDir: path.join(workDir, 'out'),
+				dependencies: ['base', 'delve'],
+				optionalDependencies: ['delve']
+			})
+		).rejects.toThrow(
+			'fixture: delve listed as both a required and an optional expansion dependency'
+		)
+	})
+
+	test('publishes optional dependencies as optional peer dependencies', async () => {
+		const workDir = await mkdtemp(path.join(tmpdir(), 'datasworn-content-'))
+		const baseSource = path.join(workDir, 'source', 'base')
+		const delveSource = path.join(workDir, 'source', 'delve')
+		const publicJsonOutDir = path.join(workDir, 'generated-datasworn')
+		const packageOutDir = path.join(workDir, 'packages')
+		await writeMinimalRuleset(baseSource, 'base')
+		await writeMinimalExpansion(delveSource, 'delve', 'base')
+
+		await buildContentPackages({
+			outDir: path.join(workDir, 'datasworn'),
+			publicJsonOutDir,
+			packageOutDir,
+			repository,
+			packages: [
+				{
+					id: 'base',
+					type: 'ruleset',
+					source: baseSource,
+					packageName: '@datasworn-community/base',
+					schemaLine,
+					optionalDependencies: ['delve']
+				},
+				{
+					id: 'delve',
+					type: 'expansion',
+					source: delveSource,
+					packageName: '@datasworn-community/delve',
+					schemaLine,
+					dependencies: ['base']
+				}
+			]
+		})
+
+		const basePackage = JSON.parse(
+			await readFile(path.join(packageOutDir, 'base', 'package.json'), 'utf8')
+		) as Record<string, unknown>
+		const baseJson = JSON.parse(
+			await readFile(path.join(publicJsonOutDir, 'base.json'), 'utf8')
+		) as Datasworn.Ruleset
+		const manifest = JSON.parse(
+			await readFile(path.join(publicJsonOutDir, 'manifest.json'), 'utf8')
+		) as { packages: Record<string, { optionalDependencies?: string[] }> }
+
+		expect(basePackage.dependencies).toEqual({
+			'@datasworn-community/core': `^${schemaLine}.0`
+		})
+		expect(basePackage.peerDependencies).toEqual({
+			'@datasworn-community/delve': `^${schemaLine}.0`
+		})
+		expect(basePackage.peerDependenciesMeta).toEqual({
+			'@datasworn-community/delve': { optional: true }
+		})
+		expect(baseJson.expansion_dependencies).toEqual({ optional: ['delve'] })
+		expect(manifest.packages.base?.optionalDependencies).toEqual(['delve'])
+	})
+
+	test('builds when an optional dependency outside the repo is not installed', async () => {
+		const workDir = await mkdtemp(path.join(tmpdir(), 'datasworn-content-'))
+		const baseSource = path.join(workDir, 'source', 'base')
+		const packageOutDir = path.join(workDir, 'packages')
+		await writeMinimalRuleset(baseSource, 'base')
+
+		await buildContentPackages({
+			outDir: path.join(workDir, 'datasworn'),
+			packageOutDir,
+			repository,
+			packages: [
+				{
+					id: 'base',
+					type: 'ruleset',
+					source: baseSource,
+					packageName: '@datasworn-community/base',
+					schemaLine,
+					optionalDependencies: ['not_installed'],
+					publishDependencies: [
+						{
+							id: 'not_installed',
+							packageName: '@datasworn-community/not-installed',
+							schemaLine
+						}
+					]
+				}
+			]
+		})
+
+		const basePackage = JSON.parse(
+			await readFile(path.join(packageOutDir, 'base', 'package.json'), 'utf8')
+		) as Record<string, unknown>
+
+		expect(basePackage.peerDependenciesMeta).toEqual({
+			'@datasworn-community/not-installed': { optional: true }
+		})
+	})
+
+	test('rejects an optional dependency with no package metadata', async () => {
+		const workDir = await mkdtemp(path.join(tmpdir(), 'datasworn-content-'))
+		const baseSource = path.join(workDir, 'source', 'base')
+		await writeMinimalRuleset(baseSource, 'base')
+
+		await expect(
+			buildContentPackages({
+				outDir: path.join(workDir, 'datasworn'),
+				packageOutDir: path.join(workDir, 'packages'),
+				repository,
+				packages: [
+					{
+						id: 'base',
+						type: 'ruleset',
+						source: baseSource,
+						packageName: '@datasworn-community/base',
+						schemaLine,
+						optionalDependencies: ['unknown']
+					}
+				]
+			})
+		).rejects.toThrow(
+			'base: dependency unknown is neither built in this repo nor listed in publishDependencies'
+		)
+	})
+})
