@@ -8,7 +8,6 @@ export default tseslint.config(
       'dist/**',
       'node_modules/**',
       'packages/build-tools/schema-source/**',
-      'packages/core/migration/**/*.d.ts',
       'packages/*/dist/**',
       '**/*.tsbuildinfo'
     ]

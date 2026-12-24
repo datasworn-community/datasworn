@@ -64,7 +64,7 @@ workspace symlink to core's **built** `dist/`, not its `src/`.
 | `bun run test` | `bun test` — unit/integration tests in `tests/` |
 | `bun run test:publishing` | Unit tests for workspace dependency rewriting and publish guards |
 | `bun run generate` | Regenerates core's JSON schemas + `Datasworn.ts`/`DataswornSource.ts` from `schema-source` (see next section) |
-| `bun run check:schema-version` | Asserts the schema version is consistent across core, build-tools' peer pin, and the migration history folder |
+| `bun run check:schema-version` | Asserts the schema version is consistent across core, build-tools' peer pin, and the version's `id_regex_map.json` in core's `migration/` folder |
 | `bun run check:schema-generation` | Regenerates and asserts the result matches what's committed (catches "edited schema-source, forgot to run `generate`") |
 | `bun run validate` | Everything CI runs: `check` + `lint` + both schema guards + application and publishing tests |
 
@@ -106,6 +106,8 @@ bun run generate   # regenerates and overwrites the committed artifacts
 
 Run `bun run generate` after editing schema-source or bumping
 `DATASWORN_SCHEMA_VERSION`, then commit the result alongside your change.
+A version bump also needs `packages/core/migration/<version>/id_regex_map.json`,
+which maps the previous version's IDs to the new ones (`{}` if none changed).
 `bun run validate` (and CI) includes `check:schema-generation`, which
 regenerates into the same files and fails if anything differs from what's
 committed — that's the signal you forgot to run `generate` before committing.

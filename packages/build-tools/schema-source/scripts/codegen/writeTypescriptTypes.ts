@@ -1,11 +1,6 @@
 import path from 'node:path'
 import { DataswornSchema, DataswornSourceSchema } from '../../schema/Root.js'
-import {
-	CORE_COMMON,
-	DefsKey,
-	DIR_HISTORY_CURRENT,
-	ROOT_TYPES_OUT
-} from '../const.js'
+import { CORE_COMMON, DefsKey, ROOT_TYPES_OUT } from '../const.js'
 import { emptyDir, writeCode } from '../utils/readWrite.js'
 import { extractDefs } from './schemaToTsDeclaration.js'
 
@@ -23,8 +18,7 @@ for (const identifier in rootSchemas) {
 
 	const paths = [
 		path.join(ROOT_TYPES_OUT, `${identifier}.d.ts`),
-		path.join(CORE_COMMON, `${identifier}.ts`),
-		path.join(DIR_HISTORY_CURRENT, `${identifier}.d.ts`)
+		path.join(CORE_COMMON, `${identifier}.ts`)
 	]
 
 	const fileContents = Object.values(extractDefs(value[DefsKey])).join('\n\n')
