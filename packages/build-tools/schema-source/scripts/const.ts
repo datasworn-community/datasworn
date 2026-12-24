@@ -14,8 +14,6 @@ export const PKG_SCOPE_COMMUNITY = '@datasworn-community'
 
 export const ROOT_OUTPUT = path.join(root, 'datasworn')
 export const ROOT_SOURCE_DATA = path.join(root, 'source_data')
-export const ROOT_HISTORY = path.join(root, 'packages/core/migration')
-export const DIR_HISTORY_CURRENT = path.join(ROOT_HISTORY, VERSION)
 // Disposable scratch copy of generated types, emptied and rewritten on every
 // `generate` run. Must stay distinct from CORE_COMMON: writeTypescriptTypes
 // empties this directory before writing, and CORE_COMMON holds core's

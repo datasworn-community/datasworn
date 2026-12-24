@@ -2,14 +2,11 @@
  * Regenerates the schemas and write them to file.
  */
 
-import path from 'node:path'
 import type { JsonSchema } from 'json-schema-library'
-import { kebabCase } from 'lodash-es'
 import * as Schema from '../../schema/index.js'
 import type { TRoot } from '../../schema/root/Root.js'
 import {
 	DefsKey,
-	DIR_HISTORY_CURRENT,
 	SCHEMA_NAME,
 	SCHEMA_PATH,
 	SOURCE_SCHEMA_NAME,
@@ -35,10 +32,7 @@ const schemaOptions: SchemaOptions[] = [
 	{
 		name: SCHEMA_NAME,
 		rootSchema: Schema.DataswornSchema,
-		paths: [
-			SCHEMA_PATH,
-			path.join(DIR_HISTORY_CURRENT, `${kebabCase(SCHEMA_NAME)}.schema.json`)
-		],
+		paths: [SCHEMA_PATH],
 		messages: {
 			writeStart: '✏️  Writing schema for Datasworn',
 			writeFinish: '✅ Finished writing schema for Datasworn'
@@ -47,14 +41,7 @@ const schemaOptions: SchemaOptions[] = [
 	{
 		name: SOURCE_SCHEMA_NAME,
 		rootSchema: Schema.DataswornSourceSchema,
-		paths: [
-			SOURCEDATA_SCHEMA_PATH,
-			SOURCE_SCHEMA_PATH,
-			path.join(
-				DIR_HISTORY_CURRENT,
-				`${kebabCase(SOURCE_SCHEMA_NAME)}.schema.json`
-			)
-		],
+		paths: [SOURCEDATA_SCHEMA_PATH, SOURCE_SCHEMA_PATH],
 		messages: {
 			writeStart: '✏️  Writing schema for DataswornSource',
 			writeFinish: '✅ Finished writing schema for DataswornSource'

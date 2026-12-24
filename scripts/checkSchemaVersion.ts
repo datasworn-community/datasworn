@@ -168,7 +168,9 @@ async function assertPackageVersionSurfaces() {
 		`build-tools core peer range ${String(corePeerRange)} does not match core package version ${String(corePackage.version)}`
 	)
 
-	await access(`packages/core/migration/${DATASWORN_SCHEMA_VERSION}`)
+	await access(
+		`packages/core/migration/${DATASWORN_SCHEMA_VERSION}/id_regex_map.json`
+	)
 }
 
 function assertGeneratedTypesUseVersion(fileText: string, filePath: string) {
