@@ -13,6 +13,10 @@ import {
 	type RulesPackageBuildConfig,
 	type RulesPackageBuildResult
 } from './rules-package-builder.js'
+import {
+	validateExpansionDependencies,
+	withoutMissingOptionalTargets
+} from '../expansion-dependencies.js'
 import { validateIdRefs } from '../id-references.js'
 
 const require = createRequire(import.meta.url)
@@ -27,6 +31,8 @@ interface PackageJson {
 	exports: Record<string, unknown>
 	files: string[]
 	dependencies: Record<string, string>
+	peerDependencies?: Record<string, string>
+	peerDependenciesMeta?: Record<string, { optional: true }>
 	repository: PackageRepository
 	license?: string
 	private?: boolean
@@ -59,7 +65,15 @@ export interface ContentPackageBuildConfig extends RulesPackageBuildConfig {
 	private?: boolean
 	/** Cross-package Datasworn package dependencies. */
 	dependencies?: string[]
-	/** Metadata for dependencies that may be published as sibling packages. */
+	/**
+	 * Expansions this package has optional content for. They become optional
+	 * peer dependencies of the published package.
+	 */
+	optionalDependencies?: string[]
+	/**
+	 * Metadata for dependencies and optional dependencies that may be published
+	 * as sibling packages.
+	 */
 	publishDependencies?: ContentPackageDependencyConfig[]
 	/**
 	 * Additional packages to load for ID-reference validation without declaring
@@ -119,6 +133,7 @@ interface GeneratedJsonManifestPackage {
 	description?: string
 	license?: string
 	dependencies?: string[]
+	optionalDependencies?: string[]
 }
 
 type BuiltPackageMap = Map<string, ContentPackageBuildResult>
@@ -219,7 +234,8 @@ function topologicalPackageOrder(
 
 function dependencyMetadata(
 	config: ContentPackageBuildConfig,
-	builtPackages: BuiltPackageMap
+	builtPackages: BuiltPackageMap,
+	dependencyIds: readonly string[] = config.dependencies ?? []
 ): ContentPackageDependencyConfig[] {
 	const explicit = new Map(
 		(config.publishDependencies ?? []).map((dependency) => [
@@ -228,7 +244,7 @@ function dependencyMetadata(
 		])
 	)
 
-	return (config.dependencies ?? []).map((dependencyId) => {
+	return dependencyIds.map((dependencyId) => {
 		const built = builtPackages.get(dependencyId)
 		if (built != null)
 			return {
@@ -244,6 +260,61 @@ function dependencyMetadata(
 			)
 		return dependency
 	})
+}
+
+// Optional dependencies don't affect build order, so an in-repo optional
+// dependency may not be built yet; its config supplies the package metadata.
+function optionalDependencyMetadata(
+	config: ContentPackageBuildConfig,
+	builtPackages: BuiltPackageMap,
+	repoPackages: ReadonlyMap<string, ContentPackageBuildConfig> = new Map()
+): ContentPackageDependencyConfig[] {
+	const unbuilt = (config.optionalDependencies ?? []).filter(
+		(id) => !builtPackages.has(id) && repoPackages.has(id)
+	)
+	const fromRepo = new Map(
+		unbuilt.map((id) => {
+			const repoPackage = repoPackages.get(id)!
+			return [
+				id,
+				{
+					id,
+					packageName: repoPackage.packageName,
+					schemaLine: repoPackage.schemaLine
+				}
+			]
+		})
+	)
+	const rest = dependencyMetadata(
+		config,
+		builtPackages,
+		(config.optionalDependencies ?? []).filter((id) => !fromRepo.has(id))
+	)
+	const byId = new Map(rest.map((dependency) => [dependency.id, dependency]))
+
+	return (config.optionalDependencies ?? []).map(
+		(id) => fromRepo.get(id) ?? byId.get(id)!
+	)
+}
+
+function isModuleNotFound(error: unknown): boolean {
+	return (
+		typeof error === 'object' &&
+		error !== null &&
+		'code' in error &&
+		error.code === 'MODULE_NOT_FOUND'
+	)
+}
+
+async function loadInstalledOptionalDependency(
+	dependency: ContentPackageDependencyConfig
+): Promise<Datasworn.RulesPackage | undefined> {
+	try {
+		return await loadInstalledDependency(dependency)
+	} catch (error) {
+		if (isModuleNotFound(error)) return undefined
+		throw error
+	}
 }
 
 async function loadInstalledDependency(
@@ -282,6 +353,15 @@ async function preloadedDependencies(
 		)
 	}
 
+	// An optional dependency may be missing; content that targets it then
+	// matches nothing.
+	for (const dependency of optionalDependencyMetadata(config, builtPackages)) {
+		const data =
+			builtPackages.get(dependency.id)?.data ??
+			(await loadInstalledOptionalDependency(dependency))
+		if (data != null) dependencies.push(data)
+	}
+
 	return dependencies
 }
 
@@ -293,9 +373,18 @@ function migrationDirs(config: ContentPackageBuildConfig): string[] {
 	return config.migration ?? config.paths?.migration ?? []
 }
 
+function sortedEntries<TValue>(
+	entries: readonly (readonly [string, TValue])[]
+): Record<string, TValue> {
+	return Object.fromEntries(
+		[...entries].sort(([left], [right]) => left.localeCompare(right, 'en-US'))
+	)
+}
+
 function packageJsonFor(
 	config: ContentPackageBuildConfig,
 	dependencies: readonly ContentPackageDependencyConfig[],
+	optionalDependencies: readonly ContentPackageDependencyConfig[],
 	repository: PackageRepository
 ): PackageJson {
 	const packageDependencies = Object.fromEntries(
@@ -325,6 +414,25 @@ function packageJsonFor(
 		},
 		files: ['index.js', 'index.d.ts', 'json'],
 		dependencies: packageDependencies,
+		...(optionalDependencies.length > 0
+			? {
+					peerDependencies: sortedEntries(
+						optionalDependencies.map(
+							(dependency) =>
+								[
+									dependency.packageName,
+									dependencyRange(dependency.schemaLine)
+								] as const
+						)
+					),
+					peerDependenciesMeta: sortedEntries(
+						optionalDependencies.map(
+							(dependency) =>
+								[dependency.packageName, { optional: true as const }] as const
+						)
+					)
+				}
+			: {}),
 		repository: { ...repository },
 		license: config.license,
 		private: config.private
@@ -350,7 +458,8 @@ function generatedManifest(
 					path: `${result.config.id}.json`,
 					description: result.config.description,
 					license: result.config.license,
-					dependencies: result.config.dependencies
+					dependencies: result.config.dependencies,
+					optionalDependencies: result.config.optionalDependencies
 				}
 			] satisfies [string, GeneratedJsonManifestPackage])
 			.sort(([left], [right]) => left.localeCompare(right, 'en-US'))
@@ -445,10 +554,16 @@ async function writePublishableArtifacts(
 	result: RulesPackageBuildResult,
 	builtPackages: BuiltPackageMap,
 	packageOutDir: string,
-	repository: PackageRepository
+	repository: PackageRepository,
+	repoPackages: ReadonlyMap<string, ContentPackageBuildConfig>
 ): Promise<ContentPackageBuildResult> {
 	const dependencies = dependencyMetadata(config, builtPackages)
-	const packageJson = packageJsonFor(config, dependencies, repository)
+	const packageJson = packageJsonFor(
+		config,
+		dependencies,
+		optionalDependencyMetadata(config, builtPackages, repoPackages),
+		repository
+	)
 	const packageDir = path.join(packageOutDir, config.id)
 	const jsonDir = path.join(packageDir, 'json')
 	const packageType = config.type === 'ruleset' ? 'Ruleset' : 'Expansion'
@@ -488,6 +603,9 @@ export async function buildContentPackages(
 	const builtPackages: BuiltPackageMap = new Map()
 	const results: ContentPackageBuildResult[] = []
 	const validationTree: Record<string, Datasworn.RulesPackage> = {}
+	const repoPackages = new Map(
+		config.packages.map((packageConfig) => [packageConfig.id, packageConfig])
+	)
 
 	for (const packageConfig of ordered) {
 		assertSchemaLine(packageConfig)
@@ -501,7 +619,8 @@ export async function buildContentPackages(
 			result,
 			builtPackages,
 			packageOutDir,
-			config.repository
+			config.repository,
+			repoPackages
 		)
 		builtPackages.set(packageConfig.id, publishable)
 		results.push(publishable)
@@ -515,11 +634,26 @@ export async function buildContentPackages(
 			dependencyTree[dependency._id] = dependency
 
 		const idRefs = validateIdRefs(result.data, dependencyTree)
-		const unresolved = [...idRefs.invalid, ...idRefs.unreachable]
+		const unresolved = [
+			...idRefs.invalid,
+			...withoutMissingOptionalTargets(
+				result.data,
+				dependencyTree,
+				idRefs.unreachable
+			)
+		]
 		if (unresolved.length > 0)
 			throw new Error(
 				`${result.config.id}: ${unresolved.length} unresolved ID reference(s):\n  ${unresolved.join('\n  ')}`
 			)
+
+		const dependencyReport = validateExpansionDependencies(
+			result.data,
+			dependencyTree
+		)
+		if (dependencyReport.errors.length > 0)
+			throw new Error(dependencyReport.errors.join('\n'))
+		result.warnings.push(...dependencyReport.warnings)
 	}
 
 	if (publicJsonOutDir != null)

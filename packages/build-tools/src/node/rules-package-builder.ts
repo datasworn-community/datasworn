@@ -12,6 +12,10 @@ import {
 	type NamedRulesPackageSource
 } from '../in-memory-rules-package-builder.js'
 import {
+	validateExpansionDependencies,
+	withoutMissingOptionalTargets
+} from '../expansion-dependencies.js'
+import {
 	validateIdRefs,
 	type IdRefReport
 } from '../id-references.js'
@@ -30,8 +34,16 @@ export interface RulesPackageBuildConfig {
 	 * IDs of other rules packages this one references (e.g. an expansion's
 	 * ruleset). The multi-package builder preloads their built output so
 	 * cross-package ID references resolve; declaration order does not matter.
+	 * For an expansion, every entry except its ruleset also fills the built
+	 * package's `expansion_dependencies.required`.
 	 */
 	dependencies?: string[]
+	/**
+	 * IDs of expansions this package has optional content for. They fill the
+	 * built package's `expansion_dependencies.optional`, and they don't affect
+	 * build order.
+	 */
+	optionalDependencies?: string[]
 }
 
 export interface BuildRulesPackageOptions {
@@ -59,6 +71,8 @@ export interface RulesPackageBuildResult {
 	outFile: string
 	/** Result of validating this package's ID references against the tree. */
 	idRefs: IdRefReport
+	/** Advice from validation that didn't fail the build. */
+	warnings: string[]
 }
 
 type JsonObject = Record<string, unknown>
@@ -142,7 +156,9 @@ export async function buildRulesPackage(
 
 	const { data } = assembleRulesPackage(sources, validators, {
 		id: normalizedConfig.id,
-		type: normalizedConfig.type
+		type: normalizedConfig.type,
+		dependencies: normalizedConfig.dependencies,
+		optionalDependencies: normalizedConfig.optionalDependencies
 	})
 
 	// Validate ID references against a tree of this package plus any preloaded
@@ -158,16 +174,25 @@ export async function buildRulesPackage(
 	const idRefs = shouldValidateIdRefs
 		? validateIdRefs(data, tree)
 		: { valid: new Set<string>(), invalid: new Set<string>(), unreachable: new Set<string>() }
-	const unresolved = [...idRefs.invalid, ...idRefs.unreachable]
+	const unresolved = [
+		...idRefs.invalid,
+		...withoutMissingOptionalTargets(data, tree, idRefs.unreachable)
+	]
 	if (shouldValidateIdRefs && unresolved.length > 0)
 		throw new Error(
 			`${normalizedConfig.id}: ${unresolved.length} unresolved ID reference(s):\n  ${unresolved.join('\n  ')}`
 		)
+
+	const dependencyReport = shouldValidateIdRefs
+		? validateExpansionDependencies(data, tree)
+		: { errors: [], warnings: [] }
+	if (dependencyReport.errors.length > 0)
+		throw new Error(dependencyReport.errors.join('\n'))
 
 	const packageOutDir = path.join(outDir, normalizedConfig.id)
 	const outFile = path.join(packageOutDir, `${normalizedConfig.id}.json`)
 	await mkdir(packageOutDir, { recursive: true })
 	await writeFile(outFile, `${JSON.stringify(sortValue(data), undefined, 2)}\n`)
 
-	return { data, files, outFile, idRefs }
+	return { data, files, outFile, idRefs, warnings: dependencyReport.warnings }
 }
