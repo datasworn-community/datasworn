@@ -19,7 +19,13 @@ import * as Npcs from './Npcs.js'
 import * as Oracles from './Oracles.js'
 import * as Rarities from './Rarities.js'
 import * as Rules from './Rules.js'
-import { Expansion, Ruleset, RulesPackage } from './RulesPackages.js'
+import {
+	Expansion,
+	ExpansionDependencies,
+	Ruleset,
+	RulesetExpansionDependencies,
+	RulesPackage
+} from './RulesPackages.js'
 import { isValidTagSchema } from './rules/TagSchema.js'
 import * as Truths from './Truths.js'
 import { UnionEnum } from './Utils.js'
@@ -58,6 +64,8 @@ const defsBase = pickBy(
 		RulesPackage,
 		Ruleset,
 		Expansion,
+		ExpansionDependencies,
+		RulesetExpansionDependencies,
 		...Id,
 		...Metadata,
 		...Text,

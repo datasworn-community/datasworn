@@ -2279,7 +2279,7 @@ export interface Expansion {
 	 * /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\+([0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*))?$/
 	 * ```
 	 */
-	datasworn_version: "0.3.0";
+	datasworn_version: "0.4.0";
 	description?: MarkdownString;
 	/**
 	 * The title of the source document.
@@ -2384,6 +2384,21 @@ export interface Expansion {
 	site_domains?: Record<DictKey, DelveSiteDomain>;
 	ruleset: RulesetId;
 	rules?: RulesExpansion;
+	expansion_dependencies?: ExpansionDependencies;
+}
+
+/**
+ * Other expansions this expansion's content depends on, beyond its ruleset. When this is omitted, the package declares no dependencies.
+ */
+export interface ExpansionDependencies {
+	/**
+	 * Expansions that must be loaded alongside this package. Its content (for example `replaces`, `enhances` or links) targets them, and it does not work as written without them. Each must be an expansion of the same ruleset as this package.
+	 */
+	required?: ExpansionId[];
+	/**
+	 * Expansions that this package has extra content for. Content that targets them applies only when they are loaded, and matches nothing otherwise. Each must be an expansion of the same ruleset as this package.
+	 */
+	optional?: ExpansionId[];
 }
 
 /**
@@ -4355,7 +4370,7 @@ export interface Ruleset {
 	 * /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\+([0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*))?$/
 	 * ```
 	 */
-	datasworn_version: "0.3.0";
+	datasworn_version: "0.4.0";
 	description?: MarkdownString;
 	/**
 	 * The title of the source document.
@@ -4459,6 +4474,17 @@ export interface Ruleset {
 	 */
 	site_domains?: Record<DictKey, DelveSiteDomain>;
 	rules: Rules;
+	expansion_dependencies?: RulesetExpansionDependencies;
+}
+
+/**
+ * Expansions this ruleset has extra content for. A ruleset stands alone, so it can't require an expansion. When this is omitted, the package declares no dependencies.
+ */
+export interface RulesetExpansionDependencies {
+	/**
+	 * Expansions that this package has extra content for. Content that targets them applies only when they are loaded, and matches nothing otherwise. Each must be an expansion of the same ruleset as this package.
+	 */
+	optional?: ExpansionId[];
 }
 
 /**

@@ -5,6 +5,10 @@ import {
 	type DataswornSource
 } from '@datasworn-community/core'
 
+import {
+	applyConfiguredExpansionDependencies,
+	type ExpansionDependencyConfig
+} from './expansion-dependencies.js'
 import { Validators } from './semantic-validators.js'
 import type { DataswornValidators, SchemaValidator } from './validators.js'
 
@@ -17,7 +21,7 @@ export interface NamedRulesPackageSource<
 	data: TSource
 }
 
-export interface RulesPackageMetadata {
+export interface RulesPackageMetadata extends ExpansionDependencyConfig {
 	id: string
 	type?: Datasworn.RulesPackage['type']
 }
@@ -122,6 +126,8 @@ export function assembleRulesPackage<
 		validateMetadata(name, data, metadata)
 		mergeInto(merged, data as unknown as JsonObject)
 	}
+
+	applyConfiguredExpansionDependencies(merged, expected)
 
 	const index = new Map<string, unknown>()
 	IdParser.assignIdsInRulesPackage(

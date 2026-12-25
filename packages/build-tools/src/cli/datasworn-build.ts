@@ -46,11 +46,14 @@ if (configPath != null) {
 
 if (isMultiPackageConfig(config)) {
 	const result = await buildContentPackages(config)
+	for (const packageResult of result.results)
+		for (const warning of packageResult.warnings) console.warn(`Warning: ${warning}`)
 	console.log(
 		`Built ${result.results.length} package(s) in dependency order: ${result.buildOrder.join(', ')}`
 	)
 } else {
 	const result = await buildRulesPackage(config)
+	for (const warning of result.warnings) console.warn(`Warning: ${warning}`)
 	console.log(
 		`Built ${config.id} from ${result.files.length} file(s): ${result.outFile}`
 	)

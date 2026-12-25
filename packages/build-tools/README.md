@@ -46,6 +46,44 @@ packageOutDir: dist/packages
 This writes flat `<package-id>.json` files, `manifest.json`, and `README.md`.
 Do not edit those generated files by hand.
 
+## Expansion dependencies
+
+Build configs fill each package's `expansion_dependencies` field:
+
+```yaml
+packages:
+  - id: ironsmith
+    type: expansion
+    dependencies: [classic, delve]
+    optionalDependencies: [lodestar]
+```
+
+- For an expansion, every entry in `dependencies` except its ruleset is added
+  to `expansion_dependencies.required`. Here that's `delve`. A ruleset can't
+  require an expansion, so a ruleset's `dependencies` don't fill the field.
+- Every entry in `optionalDependencies` is added to
+  `expansion_dependencies.optional`, and the published package lists it as an
+  optional peer dependency. Optional dependencies don't change build order. One
+  that isn't built in the same repo needs a `publishDependencies` entry, and it
+  only joins ID-reference validation when it's installed.
+- Lists the source data already declares are kept, and the config's entries are
+  added to them. An ID in both lists is a build error.
+- When the config adds nothing, the field is left as the source has it, which is
+  usually absent.
+
+When a package has the field, the build checks it against the loaded packages:
+
+- Each listed package that is loaded must be an expansion of the same ruleset.
+- Every ID reference, including `replaces`, `enhances` and links, must point
+  into the package itself, its ruleset or a listed expansion. References with a
+  wildcard package ID are allowed.
+- A reference into an optional expansion that isn't loaded may match nothing.
+  One into a loaded package must still resolve.
+
+A package without the field builds as before. If it references another
+expansion, the build result's `warnings` names those packages, and
+`datasworn-build` prints them.
+
 ## In-memory builds
 
 Embedded consumers such as Iron Vault can compile already-parsed fragments with
@@ -76,7 +114,9 @@ const data = builder.build().toJSON()
 remove individual inputs before rebuilding. Semantic oracle validation runs as
 part of `build()`. ID-reference validation remains a separate exported operation:
 call `validateIdRefs(data, tree)` when the assembled package and its dependency
-tree are available.
+tree are available. `validateExpansionDependencies(data, tree)` runs the
+`expansion_dependencies` checks the same way, and `withoutMissingOptionalTargets`
+drops unreachable references into optional expansions that aren't loaded.
 
 The upstream TypeBox schema source is imported under `schema-source/` as source
 material for the schema generation work. Runtime validation uses the generated
