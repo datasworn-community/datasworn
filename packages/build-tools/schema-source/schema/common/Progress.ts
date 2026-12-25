@@ -14,11 +14,22 @@ export const ChallengeRank = UnionEnumFromRecord(
 	},
 	{
 		$id: 'ChallengeRank',
+		deprecated: true,
+		remarks:
+			"Deprecated in favor of ChallengeRankKey, a key of the ruleset's `rules.challenge_ranks`.",
 		description:
 			'Challenge rank, represented as an integer from 1 (troublesome) to 5 (epic).'
 	}
 )
 export type ChallengeRank = Static<typeof ChallengeRank>
+
+export const ChallengeRankKey = Type.Ref(Id.DictKey, {
+	$id: 'ChallengeRankKey',
+	examples: ['troublesome', 'dangerous', 'formidable', 'extreme', 'epic'],
+	description:
+		"A challenge rank specified by the ruleset: a key of the ruleset's `rules.challenge_ranks`."
+})
+export type ChallengeRankKey = Static<typeof ChallengeRankKey>
 
 export const SpecialTrackType = Type.Ref(Id.DictKey, {
 	$id: 'SpecialTrackType',

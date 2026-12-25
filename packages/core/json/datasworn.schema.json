@@ -1744,6 +1744,8 @@
 		},
 		"ChallengeRank": {
 			"title": "ChallengeRank",
+			"deprecated": true,
+			"remarks": "Deprecated in favor of ChallengeRankKey, a key of the ruleset's `rules.challenge_ranks`.",
 			"description": "Challenge rank, represented as an integer from 1 (troublesome) to 5 (epic).\n\n  - `1`: Troublesome\n  - `2`: Dangerous\n  - `3`: Formidable\n  - `4`: Extreme\n  - `5`: Epic",
 			"enum": [
 				1,
@@ -1752,6 +1754,18 @@
 				4,
 				5
 			]
+		},
+		"ChallengeRankKey": {
+			"title": "ChallengeRankKey",
+			"examples": [
+				"troublesome",
+				"dangerous",
+				"formidable",
+				"extreme",
+				"epic"
+			],
+			"description": "A challenge rank specified by the ruleset: a key of the ruleset's `rules.challenge_ranks`.",
+			"$ref": "#/definitions/DictKey"
 		},
 		"ChallengeRankRule": {
 			"title": "ChallengeRankRule",
@@ -2149,7 +2163,14 @@
 					"$ref": "#/definitions/SvgImageUrl"
 				},
 				"rank": {
+					"deprecated": true,
+					"remarks": "Deprecated in favor of `challenge_rank`.",
+					"description": "The challenge rank of this delve site.",
 					"$ref": "#/definitions/ChallengeRank"
+				},
+				"challenge_rank": {
+					"description": "The challenge rank of this delve site, as a key of the ruleset's `rules.challenge_ranks`.",
+					"$ref": "#/definitions/ChallengeRankKey"
 				},
 				"region": {
 					"description": "The ID of an atlas entry representing the region in which this delve site is located.",
@@ -6857,8 +6878,14 @@
 					"$ref": "#/definitions/MarkdownString"
 				},
 				"rank": {
+					"deprecated": true,
+					"remarks": "Deprecated in favor of `challenge_rank`.",
 					"description": "The suggested challenge rank for this NPC.",
 					"$ref": "#/definitions/ChallengeRank"
+				},
+				"challenge_rank": {
+					"description": "The suggested challenge rank for this NPC, as a key of the ruleset's `rules.challenge_ranks`.",
+					"$ref": "#/definitions/ChallengeRankKey"
 				},
 				"nature": {
 					"$ref": "#/definitions/NpcNature"
@@ -7055,8 +7082,14 @@
 					"$ref": "#/definitions/Label"
 				},
 				"rank": {
+					"deprecated": true,
+					"remarks": "Deprecated in favor of `challenge_rank`.",
 					"description": "The suggested challenge rank for this NPC.",
 					"$ref": "#/definitions/ChallengeRank"
+				},
+				"challenge_rank": {
+					"description": "The suggested challenge rank for this NPC, as a key of the ruleset's `rules.challenge_ranks`.",
+					"$ref": "#/definitions/ChallengeRankKey"
 				},
 				"nature": {
 					"$ref": "#/definitions/NpcNature"

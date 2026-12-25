@@ -786,8 +786,20 @@ export interface AuthorInfo {
  *   - `3`: Formidable
  *   - `4`: Extreme
  *   - `5`: Epic
+ * @remarks Deprecated in favor of ChallengeRankKey, a key of the ruleset's `rules.challenge_ranks`.
+ * @deprecated
  */
 export type ChallengeRank = 1 | 2 | 3 | 4 | 5
+
+/**
+ * A challenge rank specified by the ruleset: a key of the ruleset's `rules.challenge_ranks`.
+ * @example "troublesome"
+ * @example "dangerous"
+ * @example "formidable"
+ * @example "extreme"
+ * @example "epic"
+ */
+export type ChallengeRankKey = DictKey
 
 /**
  * Describes a challenge rank: how difficult a challenge is, and so how quickly its progress track fills.
@@ -1031,7 +1043,16 @@ export interface DelveSite {
 	 * An SVG icon associated with this collection.
 	 */
 	icon?: SvgImageUrl;
+	/**
+	 * The challenge rank of this delve site.
+	 * @remarks Deprecated in favor of `challenge_rank`.
+	 * @deprecated
+	 */
 	rank: ChallengeRank;
+	/**
+	 * The challenge rank of this delve site, as a key of the ruleset's `rules.challenge_ranks`.
+	 */
+	challenge_rank?: ChallengeRankKey;
 	/**
 	 * The ID of an atlas entry representing the region in which this delve site is located.
 	 */
@@ -3170,8 +3191,14 @@ export interface Npc {
 	your_truth?: MarkdownString;
 	/**
 	 * The suggested challenge rank for this NPC.
+	 * @remarks Deprecated in favor of `challenge_rank`.
+	 * @deprecated
 	 */
 	rank: ChallengeRank;
+	/**
+	 * The suggested challenge rank for this NPC, as a key of the ruleset's `rules.challenge_ranks`.
+	 */
+	challenge_rank?: ChallengeRankKey;
 	nature: NpcNature;
 	drives: MarkdownString[];
 	tactics: MarkdownString[];
@@ -3302,8 +3329,14 @@ export interface NpcVariant {
 	name: Label;
 	/**
 	 * The suggested challenge rank for this NPC.
+	 * @remarks Deprecated in favor of `challenge_rank`.
+	 * @deprecated
 	 */
 	rank: ChallengeRank;
+	/**
+	 * The suggested challenge rank for this NPC, as a key of the ruleset's `rules.challenge_ranks`.
+	 */
+	challenge_rank?: ChallengeRankKey;
 	nature: NpcNature;
 	summary?: MarkdownString;
 	description: MarkdownString;

@@ -90,3 +90,16 @@ track that doesn't roll over.
 A ruleset must declare `initiative` and `momentum`; `tracks` and
 `challenge_ranks` are empty when omitted. An expansion may declare any of these
 to add to its ruleset's rules, and needs none of them.
+
+### Challenge ranks on content
+
+NPCs, NPC variants and delve sites name their rank with `challenge_rank`, a key
+of `rules.challenge_ranks`:
+
+```json
+{ "name": "Wolf", "rank": 2, "challenge_rank": "dangerous" }
+```
+
+The key may come from the package's own rules, its ruleset's, or those of an
+expansion it lists in `expansion_dependencies`. `challenge_rank` is optional.
+The numeric `rank` (1 to 5) is deprecated but still required.

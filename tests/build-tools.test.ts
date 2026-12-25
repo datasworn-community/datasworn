@@ -11,6 +11,7 @@ import {
 import {
 	extractIdRefs,
 	RulesPackageBuilder,
+	validateChallengeRanks,
 	validateDiceRange,
 	validateOracleCollection,
 	validateOracleRollable,
@@ -2190,5 +2191,222 @@ describe('ruleset rules schema', () => {
 		})
 		expect(result.data.rules).not.toHaveProperty('initiative')
 		expect(result.data.rules).not.toHaveProperty('momentum')
+	})
+})
+
+describe('challenge_rank references', () => {
+	const ranks = {
+		troublesome: { label: 'troublesome', progress_ticks: 12 },
+		epic: { label: 'epic', progress_ticks: 1 }
+	}
+	const npcs = (challenge_rank: string) => ({
+		foes: {
+			_id: 'npc_collection:fixture/foes',
+			type: 'npc_collection',
+			name: 'Foes',
+			_source: sourceInfo,
+			collections: {},
+			contents: {
+				wolf: {
+					_id: 'npc:fixture/foes/wolf',
+					type: 'npc',
+					name: 'Wolf',
+					_source: sourceInfo,
+					rank: 1,
+					challenge_rank,
+					nature: 'Animal',
+					summary: 'A hungry wolf.',
+					features: [],
+					description: 'A wolf.',
+					drives: [],
+					tactics: [],
+					variants: {}
+				}
+			}
+		}
+	})
+	const ruleset = {
+		_id: 'base',
+		type: 'ruleset',
+		rules: { challenge_ranks: ranks }
+	} as unknown as Datasworn.RulesPackage
+	const expansion = (
+		challenge_rank: string,
+		extra: Record<string, unknown> = {}
+	) =>
+		({
+			_id: 'fixture',
+			type: 'expansion',
+			ruleset: 'base',
+			npcs: npcs(challenge_rank),
+			...extra
+		}) as unknown as Datasworn.RulesPackage
+
+	test('accepts a rank the package itself declares', () => {
+		const data = {
+			_id: 'fixture',
+			type: 'ruleset',
+			rules: { challenge_ranks: ranks },
+			npcs: npcs('epic')
+		} as unknown as Datasworn.RulesPackage
+
+		expect(validateChallengeRanks(data, { fixture: data })).toEqual({
+			errors: [],
+			warnings: []
+		})
+	})
+
+	test('rejects a rank the package does not declare', () => {
+		const data = {
+			_id: 'fixture',
+			type: 'ruleset',
+			rules: { challenge_ranks: ranks },
+			npcs: npcs('legendary')
+		} as unknown as Datasworn.RulesPackage
+
+		expect(validateChallengeRanks(data, { fixture: data }).errors).toEqual([
+			'fixture: 1 challenge rank(s) not found in rules.challenge_ranks:\n  npc:fixture/foes/wolf: legendary'
+		])
+	})
+
+	test("accepts a rank that an expansion's ruleset declares", () => {
+		const data = expansion('troublesome')
+
+		expect(validateChallengeRanks(data, { fixture: data, base: ruleset })).toEqual({
+			errors: [],
+			warnings: []
+		})
+	})
+
+	test("rejects a rank that an expansion's ruleset does not declare", () => {
+		const data = expansion('legendary')
+
+		expect(
+			validateChallengeRanks(data, { fixture: data, base: ruleset }).errors
+		).toHaveLength(1)
+	})
+
+	test('accepts a rank an expansion adds for itself', () => {
+		const data = expansion('legendary', {
+			rules: {
+				challenge_ranks: { legendary: { label: 'legendary', progress_ticks: 1 } }
+			}
+		})
+
+		expect(
+			validateChallengeRanks(data, { fixture: data, base: ruleset }).errors
+		).toEqual([])
+	})
+
+	test('accepts a rank that a listed expansion declares', () => {
+		const data = expansion('legendary', {
+			expansion_dependencies: { required: ['more_ranks'] }
+		})
+		const moreRanks = {
+			_id: 'more_ranks',
+			type: 'expansion',
+			ruleset: 'base',
+			rules: {
+				challenge_ranks: { legendary: { label: 'legendary', progress_ticks: 1 } }
+			}
+		} as unknown as Datasworn.RulesPackage
+
+		expect(
+			validateChallengeRanks(data, {
+				fixture: data,
+				base: ruleset,
+				more_ranks: moreRanks
+			}).errors
+		).toEqual([])
+	})
+
+	test('ignores ranks declared by an expansion the package does not list', () => {
+		const data = expansion('legendary')
+		const moreRanks = {
+			_id: 'more_ranks',
+			type: 'expansion',
+			ruleset: 'base',
+			rules: {
+				challenge_ranks: { legendary: { label: 'legendary', progress_ticks: 1 } }
+			}
+		} as unknown as Datasworn.RulesPackage
+
+		expect(
+			validateChallengeRanks(data, {
+				fixture: data,
+				base: ruleset,
+				more_ranks: moreRanks
+			}).errors
+		).toHaveLength(1)
+	})
+
+	test('warns instead of failing when the ruleset is not loaded', () => {
+		const data = expansion('troublesome')
+		const report = validateChallengeRanks(data, { fixture: data })
+
+		expect(report.errors).toEqual([])
+		expect(report.warnings).toEqual([
+			"fixture: can't check 1 challenge rank(s) because the ruleset base isn't loaded:\n  npc:fixture/foes/wolf: troublesome"
+		])
+	})
+
+	test('builds a ruleset whose NPC uses a declared rank', async () => {
+		const workDir = await mkdtemp(path.join(tmpdir(), 'datasworn-build-'))
+		const sourceDir = path.join(workDir, 'source')
+		await writeMinimalRuleset(sourceDir, 'fixture', {
+			rules: { ...inMemoryRuleset().rules, challenge_ranks: ranks },
+			npcs: npcs('epic')
+		})
+
+		const result = await buildRulesPackage({
+			id: 'fixture',
+			type: 'ruleset',
+			source: sourceDir,
+			outDir: path.join(workDir, 'out')
+		})
+
+		expect(result.data.npcs?.foes?.contents.wolf).toMatchObject({
+			rank: 1,
+			challenge_rank: 'epic'
+		})
+	})
+
+	test('fails the build of a ruleset whose NPC uses an undeclared rank', async () => {
+		const workDir = await mkdtemp(path.join(tmpdir(), 'datasworn-build-'))
+		const sourceDir = path.join(workDir, 'source')
+		await writeMinimalRuleset(sourceDir, 'fixture', {
+			rules: { ...inMemoryRuleset().rules, challenge_ranks: ranks },
+			npcs: npcs('legendary')
+		})
+
+		await expect(
+			buildRulesPackage({
+				id: 'fixture',
+				type: 'ruleset',
+				source: sourceDir,
+				outDir: path.join(workDir, 'out')
+			})
+		).rejects.toThrow('challenge rank(s) not found in rules.challenge_ranks')
+	})
+
+	test('builds an NPC that has no challenge_rank', async () => {
+		const workDir = await mkdtemp(path.join(tmpdir(), 'datasworn-build-'))
+		const sourceDir = path.join(workDir, 'source')
+		const foes = npcs('epic')
+		const { challenge_rank: _challengeRank, ...wolf } = foes.foes.contents.wolf
+		await writeMinimalRuleset(sourceDir, 'fixture', {
+			npcs: { foes: { ...foes.foes, contents: { wolf } } }
+		})
+
+		const result = await buildRulesPackage({
+			id: 'fixture',
+			type: 'ruleset',
+			source: sourceDir,
+			outDir: path.join(workDir, 'out')
+		})
+
+		expect(result.data.npcs?.foes?.contents.wolf).not.toHaveProperty(
+			'challenge_rank'
+		)
 	})
 })

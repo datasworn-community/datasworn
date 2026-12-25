@@ -13,6 +13,7 @@ import {
 	type RulesPackageBuildConfig,
 	type RulesPackageBuildResult
 } from './rules-package-builder.js'
+import { validateChallengeRanks } from '../challenge-ranks.js'
 import {
 	validateExpansionDependencies,
 	withoutMissingOptionalTargets
@@ -654,6 +655,14 @@ export async function buildContentPackages(
 		if (dependencyReport.errors.length > 0)
 			throw new Error(dependencyReport.errors.join('\n'))
 		result.warnings.push(...dependencyReport.warnings)
+
+		const challengeRankReport = validateChallengeRanks(
+			result.data,
+			dependencyTree
+		)
+		if (challengeRankReport.errors.length > 0)
+			throw new Error(challengeRankReport.errors.join('\n'))
+		result.warnings.push(...challengeRankReport.warnings)
 	}
 
 	if (publicJsonOutDir != null)
