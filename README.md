@@ -149,6 +149,21 @@ files and the merged PR's release label, and then runs `release-it`. Non-schema
 changes default to a patch release; schema-sensitive changes must declare their
 release intent through the PR's `release:*` label.
 
+`release:minor-schema` is for additive schema changes and must advance the
+schema's minor version. `release:major-schema` is for breaking schema changes
+and must advance its major version; while the schema is on a `0.x` line, which
+makes no stability promise, a breaking change may advance the minor version
+instead.
+
+### Release branches
+
+Because every push to `main` publishes, a schema release made of several pull
+requests is assembled on a release branch named for its schema line, such as
+`0.5`, and reaches `main` through one integration pull request. Pull requests
+into a release branch run the same build and validation as those into `main`.
+They need no `release:*` label: the integration pull request carries the
+release intent for the whole series.
+
 `release-it` then:
 
 1. Bump the version and run `scripts/setVersion.ts` (`after:bump` hook) so

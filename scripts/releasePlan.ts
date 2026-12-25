@@ -6,6 +6,11 @@ import { promisify } from 'node:util'
 import { DATASWORN_SCHEMA_VERSION } from '@datasworn-community/core'
 
 import { combineReleaseLabels, type PullRequestReleaseLabels } from './releaseLabels.js'
+import {
+	assertSchemaVersionMatchesLabel,
+	formatSemver,
+	parseSemver
+} from './schemaReleaseVersion.js'
 
 const execFileAsync = promisify(execFile)
 
@@ -26,28 +31,8 @@ interface PackageJson {
 	version: string
 }
 
-interface Semver {
-	major: number
-	minor: number
-	patch: number
-}
-
 function assert(condition: unknown, message: string): asserts condition {
 	if (!condition) throw new Error(message)
-}
-
-function parseSemver(version: string): Semver {
-	const match = /^(\d+)\.(\d+)\.(\d+)$/.exec(version)
-	assert(match, `Expected plain semver version, received ${version}`)
-	return {
-		major: Number(match[1]),
-		minor: Number(match[2]),
-		patch: Number(match[3])
-	}
-}
-
-function formatSemver(version: Semver): string {
-	return `${version.major}.${version.minor}.${version.patch}`
 }
 
 async function readJson<T>(filePath: string): Promise<T> {
@@ -281,32 +266,6 @@ function outputMultiline(name: string, value: string): void {
 	appendFileSync(
 		process.env.GITHUB_OUTPUT,
 		`${name}<<${delimiter}\n${value}\n${delimiter}\n`
-	)
-}
-
-function assertSchemaVersionMatchesLabel(
-	label: string,
-	currentVersion: string,
-	nextVersion: string
-): void {
-	const current = parseSemver(currentVersion)
-	const next = parseSemver(nextVersion)
-
-	if (label === 'release:major-schema')
-		assert(
-			next.major > current.major,
-			`release:major-schema requires DATASWORN_SCHEMA_VERSION to advance major version beyond ${currentVersion}; found ${nextVersion}`
-		)
-
-	if (label === 'release:minor-schema')
-		assert(
-			next.major === current.major && next.minor > current.minor,
-			`release:minor-schema requires DATASWORN_SCHEMA_VERSION to advance minor version beyond ${currentVersion}; found ${nextVersion}`
-		)
-
-	assert(
-		next.patch === 0,
-		`Schema-line releases must reset patch to 0; found ${nextVersion}`
 	)
 }
 
