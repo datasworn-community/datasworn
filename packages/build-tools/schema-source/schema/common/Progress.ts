@@ -23,7 +23,7 @@ export type ChallengeRank = Static<typeof ChallengeRank>
 export const SpecialTrackType = Type.Ref(Id.DictKey, {
 	$id: 'SpecialTrackType',
 	examples: [
-		'bonds_track',
+		'bonds',
 		'failure_track',
 		'quests_legacy',
 		'bonds_legacy',
@@ -31,7 +31,7 @@ export const SpecialTrackType = Type.Ref(Id.DictKey, {
 	],
 	description: `Special, ruleset-specific progress tracks. Usually, one exists per player character, and they persist through the life of the player character.
 'Canonical' examples:
-  * \`bonds_track\`, described in the Ironsworn Rulebook. For the Starforged legacy track, use \`bonds_legacy\` instead.
+  * \`bonds\`, described in the Ironsworn Rulebook. For the Starforged legacy track, use \`bonds_legacy\` instead.
   * \`failure_track\`, described in Ironsworn: Delve
   * \`quests_legacy\`, \`bonds_legacy\`, and \`discoveries_legacy\`, described Ironsworn: Starforged
 

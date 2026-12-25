@@ -37,3 +37,56 @@ field declares no dependencies. Rulesets stand alone, so a ruleset's
 `expansion_dependencies` accepts only `optional`. Every listed ID should be an
 expansion of the same ruleset as the package; the schema can't tell expansion
 IDs from ruleset IDs, so build tools check this.
+
+## Ruleset rules
+
+A ruleset's `rules` describe how the game plays, so an app can read it from the
+package instead of knowing each ruleset in advance. Alongside `stats`,
+`condition_meters`, `impacts` and `special_tracks`, a ruleset declares:
+
+```json
+{
+  "rules": {
+    "tracks": {
+      "vow": { "label": "vow", "track_kind": "progress", "rollable": true },
+      "clock": { "label": "clock", "track_kind": "clock", "segment_options": [4, 6, 8, 10] }
+    },
+    "initiative": {
+      "label": "position",
+      "states": {
+        "has_initiative": { "label": "In Control" },
+        "no_initiative": { "label": "In a Bad Spot" },
+        "out_of_combat": { "label": "Out of Combat" }
+      }
+    },
+    "momentum": { "min": -6, "max": 10, "default_reset": 2, "starting_value": 2 },
+    "challenge_ranks": {
+      "troublesome": { "label": "troublesome", "progress_ticks": 12 },
+      "epic": { "label": "epic", "progress_ticks": 1 }
+    }
+  }
+}
+```
+
+- `tracks` lists the types of track that players create during play. Its
+  `track_kind` is `progress`, `clock` or `hybrid` (a progress track paired with
+  a clock). `rollable`, `segment_options` and `completion_moves` default to
+  `false`, `[]` and `[]`.
+- `initiative` names the combat position mechanic and its three states. It
+  names them only; it doesn't say which moves depend on a state.
+- `momentum` gives momentum's range, its starting and reset values, and how
+  much each marked impact lowers its maximum (`impact_max_penalty`) and its
+  reset value (`impact_reset_penalty`). Every value defaults to the standard
+  Ironsworn one, so a ruleset that plays that way writes `"momentum": {}`.
+- `challenge_ranks` is keyed by rank. `progress_ticks` is how many ticks a
+  progress track of that rank gains each time progress is marked.
+
+Each special track also says how it is marked and what happens when it fills:
+`ticks_per_mark` (default `1`), `on_fill` (`stop` or `rollover`, default
+`stop`), `experience_per_box` (default `0`) and
+`experience_per_box_after_rollover`, which has no default and is `0` for a
+track that doesn't roll over.
+
+A ruleset must declare `initiative` and `momentum`; `tracks` and
+`challenge_ranks` are empty when omitted. An expansion may declare any of these
+to add to its ruleset's rules, and needs none of them.

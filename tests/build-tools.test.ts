@@ -85,6 +85,15 @@ describe('@datasworn-community/build-tools', () => {
 						condition_meters: {},
 						impacts: {},
 						special_tracks: {},
+						initiative: {
+							label: 'initiative',
+							states: {
+								has_initiative: { label: 'Has Initiative' },
+								no_initiative: { label: 'No Initiative' },
+								out_of_combat: { label: 'Out of Combat' }
+							}
+						},
+						momentum: {},
 						tags: {}
 					}
 				} as DataswornSource.RulesPackage
@@ -337,6 +346,15 @@ describe('@datasworn-community/build-tools', () => {
 					condition_meters: {},
 					impacts: {},
 					special_tracks: {},
+					initiative: {
+						label: 'initiative',
+						states: {
+							has_initiative: { label: 'Has Initiative' },
+							no_initiative: { label: 'No Initiative' },
+							out_of_combat: { label: 'Out of Combat' }
+						}
+					},
+					momentum: {},
 					tags: {}
 				}
 			})}\n`
@@ -646,6 +664,16 @@ rules:
   condition_meters: {}
   impacts: {}
   special_tracks: {}
+  initiative:
+    label: initiative
+    states:
+      has_initiative:
+        label: Has Initiative
+      no_initiative:
+        label: No Initiative
+      out_of_combat:
+        label: Out of Combat
+  momentum: {}
   tags: {}
 `
 		)
@@ -693,6 +721,16 @@ rules:
   condition_meters: {}
   impacts: {}
   special_tracks: {}
+  initiative:
+    label: initiative
+    states:
+      has_initiative:
+        label: Has Initiative
+      no_initiative:
+        label: No Initiative
+      out_of_combat:
+        label: Out of Combat
+  momentum: {}
   tags: {}
 oracles:
   fixture:
@@ -786,6 +824,15 @@ async function writeMinimalRuleset(
 				condition_meters: {},
 				impacts: {},
 				special_tracks: {},
+				initiative: {
+					label: 'initiative',
+					states: {
+						has_initiative: { label: 'Has Initiative' },
+						no_initiative: { label: 'No Initiative' },
+						out_of_combat: { label: 'Out of Combat' }
+					}
+				},
+				momentum: {},
 				tags: {}
 			},
 			...extra
@@ -818,6 +865,15 @@ function inMemoryRuleset(
 			condition_meters: {},
 			impacts: {},
 			special_tracks: {},
+			initiative: {
+				label: 'initiative',
+				states: {
+					has_initiative: { label: 'Has Initiative' },
+					no_initiative: { label: 'No Initiative' },
+					out_of_combat: { label: 'Out of Combat' }
+				}
+			},
+			momentum: {},
 			tags: {}
 		},
 		...extra
@@ -1897,5 +1953,242 @@ describe('expansion_dependencies checks', () => {
 			],
 			warnings: []
 		})
+	})
+})
+
+describe('ruleset rules schema', () => {
+	const initiative = {
+		label: 'position',
+		states: {
+			has_initiative: { label: 'In Control' },
+			no_initiative: { label: 'In a Bad Spot' },
+			out_of_combat: { label: 'Out of Combat' }
+		}
+	}
+	const baseRules = {
+		stats: {},
+		condition_meters: {},
+		impacts: {},
+		special_tracks: {},
+		initiative,
+		momentum: {},
+		tags: {}
+	}
+
+	async function buildRuleset(rules: Record<string, unknown>) {
+		const workDir = await mkdtemp(path.join(tmpdir(), 'datasworn-build-'))
+		const sourceDir = path.join(workDir, 'source')
+		await writeMinimalRuleset(sourceDir, 'fixture', { rules })
+
+		return await buildRulesPackage({
+			id: 'fixture',
+			type: 'ruleset',
+			source: sourceDir,
+			outDir: path.join(workDir, 'out')
+		})
+	}
+
+	test('fills momentum with the standard values when the source omits them', async () => {
+		const result = await buildRuleset(baseRules)
+
+		expect(result.data.rules?.momentum).toEqual({
+			min: -6,
+			max: 10,
+			default_reset: 2,
+			starting_value: 2,
+			impact_max_penalty: 1,
+			impact_reset_penalty: 1
+		})
+	})
+
+	test('keeps the momentum values a ruleset declares', async () => {
+		const result = await buildRuleset({
+			...baseRules,
+			momentum: { min: -4, max: 8, impact_reset_penalty: 2 }
+		})
+
+		expect(result.data.rules?.momentum).toEqual({
+			min: -4,
+			max: 8,
+			default_reset: 2,
+			starting_value: 2,
+			impact_max_penalty: 1,
+			impact_reset_penalty: 2
+		})
+	})
+
+	test('gives a ruleset empty tracks and challenge ranks when the source omits them', async () => {
+		const result = await buildRuleset(baseRules)
+
+		expect(result.data.rules?.tracks).toEqual({})
+		expect(result.data.rules?.challenge_ranks).toEqual({})
+	})
+
+	test('fills the fields a track type omits', async () => {
+		const result = await buildRuleset({
+			...baseRules,
+			tracks: {
+				vow: { label: 'vow', track_kind: 'progress', rollable: true },
+				clock: {
+					label: 'clock',
+					track_kind: 'clock',
+					segment_options: [4, 6, 8, 10]
+				}
+			}
+		})
+
+		expect(result.data.rules?.tracks).toEqual({
+			vow: {
+				label: 'vow',
+				track_kind: 'progress',
+				rollable: true,
+				segment_options: [],
+				completion_moves: []
+			},
+			clock: {
+				label: 'clock',
+				track_kind: 'clock',
+				rollable: false,
+				segment_options: [4, 6, 8, 10],
+				completion_moves: []
+			}
+		})
+	})
+
+	test('rejects a track kind other than progress, clock or hybrid', async () => {
+		await expect(
+			buildRuleset({
+				...baseRules,
+				tracks: { vow: { label: 'vow', track_kind: 'legacy' } }
+			})
+		).rejects.toThrow('source validation failed')
+	})
+
+	test('keeps challenge ranks keyed by rank', async () => {
+		const challenge_ranks = {
+			troublesome: { label: 'troublesome', progress_ticks: 12 },
+			epic: { label: 'epic', progress_ticks: 1 }
+		}
+		const result = await buildRuleset({ ...baseRules, challenge_ranks })
+
+		expect(result.data.rules?.challenge_ranks).toEqual(challenge_ranks)
+	})
+
+	test('rejects a challenge rank without progress ticks', async () => {
+		await expect(
+			buildRuleset({
+				...baseRules,
+				challenge_ranks: { troublesome: { label: 'troublesome' } }
+			})
+		).rejects.toThrow('source validation failed')
+	})
+
+	test('rejects a ruleset without initiative', async () => {
+		const { initiative: _initiative, ...rules } = baseRules
+
+		await expect(buildRuleset(rules)).rejects.toThrow('source validation failed')
+	})
+
+	test('rejects initiative that leaves out a state', async () => {
+		const { out_of_combat: _outOfCombat, ...states } = initiative.states
+
+		await expect(
+			buildRuleset({ ...baseRules, initiative: { ...initiative, states } })
+		).rejects.toThrow('source validation failed')
+	})
+
+	test('rejects a ruleset without momentum', async () => {
+		const { momentum: _momentum, ...rules } = baseRules
+
+		await expect(buildRuleset(rules)).rejects.toThrow('source validation failed')
+	})
+
+	test('fills the marking and fill behavior a special track omits', async () => {
+		const result = await buildRuleset({
+			...baseRules,
+			special_tracks: {
+				bonds: {
+					label: 'bonds',
+					description: 'Bonds with people and communities.',
+					experience_per_box_after_rollover: 0
+				}
+			}
+		})
+
+		expect(result.data.rules?.special_tracks?.bonds).toMatchObject({
+			ticks_per_mark: 1,
+			on_fill: 'stop',
+			experience_per_box: 0,
+			experience_per_box_after_rollover: 0
+		})
+	})
+
+	test('keeps a special track that rolls over and earns experience', async () => {
+		const quests = {
+			label: 'quests',
+			description: 'Swearing and fulfilling vows.',
+			on_fill: 'rollover',
+			experience_per_box: 2,
+			experience_per_box_after_rollover: 1
+		}
+		const result = await buildRuleset({
+			...baseRules,
+			special_tracks: { quests_legacy: quests }
+		})
+
+		expect(result.data.rules?.special_tracks?.quests_legacy).toMatchObject({
+			...quests,
+			ticks_per_mark: 1
+		})
+	})
+
+	test('rejects a special track without experience_per_box_after_rollover', async () => {
+		await expect(
+			buildRuleset({
+				...baseRules,
+				special_tracks: {
+					bonds: {
+						label: 'bonds',
+						description: 'Bonds with people and communities.'
+					}
+				}
+			})
+		).rejects.toThrow('source validation failed')
+	})
+
+	test('lets an expansion add a track type without declaring the other rules', async () => {
+		const workDir = await mkdtemp(path.join(tmpdir(), 'datasworn-build-'))
+		const sourceDir = path.join(workDir, 'source')
+		await writeMinimalExpansion(sourceDir, 'fixture', 'base', {
+			rules: {
+				tracks: {
+					scene_challenge: {
+						label: 'scene challenge',
+						track_kind: 'hybrid',
+						rollable: true,
+						segment_options: [4]
+					}
+				}
+			}
+		})
+
+		const result = await buildRulesPackage({
+			id: 'fixture',
+			type: 'expansion',
+			source: sourceDir,
+			outDir: path.join(workDir, 'out')
+		})
+
+		expect(result.data.rules?.tracks).toEqual({
+			scene_challenge: {
+				label: 'scene challenge',
+				track_kind: 'hybrid',
+				rollable: true,
+				segment_options: [4],
+				completion_moves: []
+			}
+		})
+		expect(result.data.rules).not.toHaveProperty('initiative')
+		expect(result.data.rules).not.toHaveProperty('momentum')
 	})
 })
