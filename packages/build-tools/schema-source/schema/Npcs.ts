@@ -36,8 +36,16 @@ const NpcMixin = FlatIntersect([
 	Generic.Cyclopedia,
 	Type.Object({
 		rank: Type.Ref(Progress.ChallengeRank, {
+			deprecated: true,
+			remarks: 'Deprecated in favor of `challenge_rank`.',
 			description: 'The suggested challenge rank for this NPC.'
 		}),
+		challenge_rank: Type.Optional(
+			Type.Ref(Progress.ChallengeRankKey, {
+				description:
+					"The suggested challenge rank for this NPC, as a key of the ruleset's `rules.challenge_ranks`."
+			})
+		),
 		nature: Type.Ref(NpcNature),
 		drives: Type.Array(Type.Ref(Text.MarkdownString)),
 		tactics: Type.Array(Type.Ref(Text.MarkdownString))
@@ -45,7 +53,14 @@ const NpcMixin = FlatIntersect([
 ])
 
 export const NpcVariant = EmbedOnlyNode(
-	Type.Pick(NpcMixin, ['name', 'rank', 'nature', 'summary', 'description']),
+	Type.Pick(NpcMixin, [
+		'name',
+		'rank',
+		'challenge_rank',
+		'nature',
+		'summary',
+		'description'
+	]),
 	'variant',
 	'npc'
 )

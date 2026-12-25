@@ -116,7 +116,10 @@ part of `build()`. ID-reference validation remains a separate exported operation
 call `validateIdRefs(data, tree)` when the assembled package and its dependency
 tree are available. `validateExpansionDependencies(data, tree)` runs the
 `expansion_dependencies` checks the same way, and `withoutMissingOptionalTargets`
-drops unreachable references into optional expansions that aren't loaded.
+drops unreachable references into optional expansions that aren't loaded. `validateChallengeRanks(data, tree)`
+checks that every `challenge_rank` is a key of `rules.challenge_ranks` in the
+package, its ruleset or an expansion it lists; filesystem builds run it and fail
+on an unknown rank.
 
 The upstream TypeBox schema source is imported under `schema-source/` as source
 material for the schema generation work. Runtime validation uses the generated

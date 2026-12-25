@@ -22,6 +22,10 @@ export {
 	validateOracleRollableRow
 } from './semantic-validators.js'
 export {
+	validateChallengeRanks,
+	type ChallengeRankReport
+} from './challenge-ranks.js'
+export {
 	declaredExpansionDependencies,
 	validateExpansionDependencies,
 	withoutMissingOptionalTargets,

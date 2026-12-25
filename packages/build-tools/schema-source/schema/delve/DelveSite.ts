@@ -58,7 +58,17 @@ const DelveSiteDenizens = Type.Array(Type.Ref(DelveSiteDenizen))
 
 export const DelveSite = NonCollectableNode(
 	Type.Object({
-		rank: Type.Ref(Progress.ChallengeRank),
+		rank: Type.Ref(Progress.ChallengeRank, {
+			deprecated: true,
+			remarks: 'Deprecated in favor of `challenge_rank`.',
+			description: 'The challenge rank of this delve site.'
+		}),
+		challenge_rank: Type.Optional(
+			Type.Ref(Progress.ChallengeRankKey, {
+				description:
+					"The challenge rank of this delve site, as a key of the ruleset's `rules.challenge_ranks`."
+			})
+		),
 		region: Type.Optional(
 			Type.Ref(Id.AtlasEntryId, {
 				description:
