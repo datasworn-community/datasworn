@@ -13,6 +13,10 @@ import {
 	type RulesPackageBuildConfig,
 	type RulesPackageBuildResult
 } from './rules-package-builder.js'
+import {
+	validateExpansionDependencies,
+	withoutMissingOptionalTargets
+} from '../expansion-dependencies.js'
 import { validateIdRefs } from '../id-references.js'
 
 const require = createRequire(import.meta.url)
@@ -630,11 +634,26 @@ export async function buildContentPackages(
 			dependencyTree[dependency._id] = dependency
 
 		const idRefs = validateIdRefs(result.data, dependencyTree)
-		const unresolved = [...idRefs.invalid, ...idRefs.unreachable]
+		const unresolved = [
+			...idRefs.invalid,
+			...withoutMissingOptionalTargets(
+				result.data,
+				dependencyTree,
+				idRefs.unreachable
+			)
+		]
 		if (unresolved.length > 0)
 			throw new Error(
 				`${result.config.id}: ${unresolved.length} unresolved ID reference(s):\n  ${unresolved.join('\n  ')}`
 			)
+
+		const dependencyReport = validateExpansionDependencies(
+			result.data,
+			dependencyTree
+		)
+		if (dependencyReport.errors.length > 0)
+			throw new Error(dependencyReport.errors.join('\n'))
+		result.warnings.push(...dependencyReport.warnings)
 	}
 
 	if (publicJsonOutDir != null)

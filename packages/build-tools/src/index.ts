@@ -22,6 +22,12 @@ export {
 	validateOracleRollableRow
 } from './semantic-validators.js'
 export {
+	declaredExpansionDependencies,
+	validateExpansionDependencies,
+	withoutMissingOptionalTargets,
+	type ExpansionDependencyReport
+} from './expansion-dependencies.js'
+export {
 	extractIdRefs,
 	validateIdRefs,
 	type IdRefReport
