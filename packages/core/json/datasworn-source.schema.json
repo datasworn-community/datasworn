@@ -2,7 +2,7 @@
 	"$schema": "http://json-schema.org/draft-07/schema#",
 	"$id": "https://ironswornrpg.com/datasworn-source.schema.json",
 	"$ref": "#/definitions/SourceRoot",
-	"title": "DataswornSource v0.4.0",
+	"title": "DataswornSource v0.5.0",
 	"description": "Source data schema for Datasworn, which describes game rules compatible with the Ironsworn tabletop roleplaying game by Shawn Tomkin.\n\nThe source data omits IDs, and makes properties that provide a default value optional; these values are inserted during validation/processing to produce the JSON for distribution.",
 	"definitions": {
 		"SourceRoot": {
@@ -153,7 +153,7 @@
 								"datasworn_version": {
 									"description": "The version of the Datasworn format used by this data.",
 									"pattern": "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(?:-((?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\\.(?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\\+([0-9a-zA-Z-]+(?:\\.[0-9a-zA-Z-]+)*))?$",
-									"const": "0.4.0",
+									"const": "0.5.0",
 									"type": "string"
 								},
 								"ruleset": {
@@ -1902,6 +1902,41 @@
 				4,
 				5
 			]
+		},
+		"ChallengeRankRule": {
+			"title": "ChallengeRankRule",
+			"description": "Describes a challenge rank: how difficult a challenge is, and so how quickly its progress track fills.",
+			"type": "object",
+			"required": [
+				"label",
+				"progress_ticks"
+			],
+			"properties": {
+				"label": {
+					"description": "A label for this challenge rank.",
+					"examples": [
+						"troublesome",
+						"dangerous",
+						"formidable",
+						"extreme",
+						"epic"
+					],
+					"$ref": "#/definitions/Label"
+				},
+				"progress_ticks": {
+					"minimum": 1,
+					"examples": [
+						12,
+						8,
+						4,
+						2,
+						1
+					],
+					"description": "The number of ticks added to a progress track of this rank each time progress is marked. A progress box holds 4 ticks.",
+					"type": "integer"
+				}
+			},
+			"additionalProperties": false
 		},
 		"ClockField": {
 			"title": "ClockField",
@@ -5455,7 +5490,7 @@
 				"datasworn_version": {
 					"description": "The version of the Datasworn format used by this data.",
 					"pattern": "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(?:-((?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\\.(?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\\+([0-9a-zA-Z-]+(?:\\.[0-9a-zA-Z-]+)*))?$",
-					"const": "0.4.0",
+					"const": "0.5.0",
 					"type": "string"
 				},
 				"description": {
@@ -5793,6 +5828,69 @@
 			},
 			"additionalProperties": false
 		},
+		"InitiativeRule": {
+			"title": "InitiativeRule",
+			"description": "Describes what this ruleset calls a player character's combat position and each of its states. It names them only: which moves depend on a state is not described.",
+			"type": "object",
+			"required": [
+				"label",
+				"states"
+			],
+			"properties": {
+				"label": {
+					"description": "A label for the combat position mechanic as a whole.",
+					"examples": [
+						"initiative",
+						"position"
+					],
+					"$ref": "#/definitions/Label"
+				},
+				"states": {
+					"description": "The states that a player character may be in.",
+					"type": "object",
+					"required": [
+						"has_initiative",
+						"no_initiative",
+						"out_of_combat"
+					],
+					"properties": {
+						"has_initiative": {
+							"description": "The player character has the upper hand, e.g. \"Has Initiative\" (classic Ironsworn) or \"In Control\" (Starforged).",
+							"$ref": "#/definitions/InitiativeState"
+						},
+						"no_initiative": {
+							"description": "The player character is on the back foot, e.g. \"No Initiative\" (classic Ironsworn) or \"In a Bad Spot\" (Starforged).",
+							"$ref": "#/definitions/InitiativeState"
+						},
+						"out_of_combat": {
+							"description": "The player character is not in a fight.",
+							"$ref": "#/definitions/InitiativeState"
+						}
+					}
+				}
+			},
+			"additionalProperties": false
+		},
+		"InitiativeState": {
+			"title": "InitiativeState",
+			"description": "Describes one state of a player character's combat position.",
+			"type": "object",
+			"required": [
+				"label"
+			],
+			"properties": {
+				"label": {
+					"description": "A label for this state.",
+					"examples": [
+						"In Control",
+						"In a Bad Spot",
+						"Out of Combat"
+					],
+					"$ref": "#/definitions/Label"
+				}
+			},
+			"additionalProperties": false
+		},
 		"Label": {
 			"title": "Label",
 			"description": "A localized, player-facing name or label, formatted as plain text. In some contexts it may be undesirable to render this text, but it should always be exposed to assistive technology (e.g. with `aria-label` in HTML).",
@@ -5813,6 +5911,46 @@
 			"format": "markdown",
 			"releaseStage": "experimental",
 			"type": "string"
+		},
+		"MomentumRule": {
+			"title": "MomentumRule",
+			"description": "Describes the range of a player character's momentum, where it starts and resets, and how marked impacts change it.",
+			"type": "object",
+			"properties": {
+				"min": {
+					"default": -6,
+					"description": "The lowest value that momentum can have.",
+					"type": "integer"
+				},
+				"max": {
+					"default": 10,
+					"description": "The highest value that momentum can have when no impacts are marked.",
+					"type": "integer"
+				},
+				"default_reset": {
+					"default": 2,
+					"description": "The value that momentum resets to when no impacts are marked.",
+					"type": "integer"
+				},
+				"starting_value": {
+					"default": 2,
+					"description": "The momentum of a new player character.",
+					"type": "integer"
+				},
+				"impact_max_penalty": {
+					"minimum": 0,
+					"default": 1,
+					"description": "How much each marked impact lowers the highest value that momentum can have.",
+					"type": "integer"
+				},
+				"impact_reset_penalty": {
+					"minimum": 0,
+					"default": 1,
+					"description": "How much each marked impact lowers the value that momentum resets to. The reset value is never lower than 0.",
+					"type": "integer"
+				}
+			},
+			"additionalProperties": false
 		},
 		"Move": {
 			"title": "Move",
@@ -9177,9 +9315,13 @@
 		},
 		"Rules": {
 			"title": "Rules",
-			"description": "Describes rules for player characters in this ruleset, such as stats and condition meters.",
+			"description": "Describes the rules of this ruleset, such as stats, condition meters, tracks, and challenge ranks.",
 			"releaseStage": "experimental",
 			"type": "object",
+			"required": [
+				"initiative",
+				"momentum"
+			],
 			"properties": {
 				"stats": {
 					"default": {},
@@ -9225,6 +9367,36 @@
 						}
 					}
 				},
+				"tracks": {
+					"default": {},
+					"remarks": "Deserialize as a dictionary object.",
+					"description": "Describes the types of track that players create during play in this ruleset, like vows, journeys, and clocks.",
+					"type": "object",
+					"patternProperties": {
+						"^[a-z][a-z0-9_]*$": {
+							"$ref": "#/definitions/TrackRule"
+						}
+					}
+				},
+				"initiative": {
+					"description": "Describes what this ruleset calls a player character's combat position and its states.",
+					"$ref": "#/definitions/InitiativeRule"
+				},
+				"momentum": {
+					"description": "Describes how momentum works in this ruleset.",
+					"$ref": "#/definitions/MomentumRule"
+				},
+				"challenge_ranks": {
+					"default": {},
+					"remarks": "Deserialize as a dictionary object.",
+					"description": "Describes the challenge ranks of this ruleset, like troublesome or epic, and how quickly a progress track of each rank fills.",
+					"type": "object",
+					"patternProperties": {
+						"^[a-z][a-z0-9_]*$": {
+							"$ref": "#/definitions/ChallengeRankRule"
+						}
+					}
+				},
 				"tags": {
 					"default": {},
 					"remarks": "Deserialize as a dictionary object.",
@@ -9260,7 +9432,7 @@
 				"datasworn_version": {
 					"description": "The version of the Datasworn format used by this data.",
 					"pattern": "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(?:-((?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\\.(?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\\+([0-9a-zA-Z-]+(?:\\.[0-9a-zA-Z-]+)*))?$",
-					"const": "0.4.0",
+					"const": "0.5.0",
 					"type": "string"
 				},
 				"description": {
@@ -9472,7 +9644,7 @@
 		},
 		"RulesExpansion": {
 			"title": "RulesExpansion",
-			"description": "Describes rules for player characters in this ruleset, such as stats and condition meters.",
+			"description": "Describes the rules of this ruleset, such as stats, condition meters, tracks, and challenge ranks.",
 			"releaseStage": "experimental",
 			"type": "object",
 			"properties": {
@@ -9517,6 +9689,36 @@
 					"patternProperties": {
 						"^[a-z][a-z0-9_]*$": {
 							"$ref": "#/definitions/SpecialTrackRule"
+						}
+					}
+				},
+				"tracks": {
+					"default": {},
+					"remarks": "Deserialize as a dictionary object.",
+					"description": "Describes the types of track that players create during play in this ruleset, like vows, journeys, and clocks.",
+					"type": "object",
+					"patternProperties": {
+						"^[a-z][a-z0-9_]*$": {
+							"$ref": "#/definitions/TrackRule"
+						}
+					}
+				},
+				"initiative": {
+					"description": "Describes what this ruleset calls a player character's combat position and its states.",
+					"$ref": "#/definitions/InitiativeRule"
+				},
+				"momentum": {
+					"description": "Describes how momentum works in this ruleset.",
+					"$ref": "#/definitions/MomentumRule"
+				},
+				"challenge_ranks": {
+					"default": {},
+					"remarks": "Deserialize as a dictionary object.",
+					"description": "Describes the challenge ranks of this ruleset, like troublesome or epic, and how quickly a progress track of each rank fills.",
+					"type": "object",
+					"patternProperties": {
+						"^[a-z][a-z0-9_]*$": {
+							"$ref": "#/definitions/ChallengeRankRule"
 						}
 					}
 				},
@@ -10205,6 +10407,14 @@
 				}
 			}
 		},
+		"SpecialTrackFillBehavior": {
+			"title": "SpecialTrackFillBehavior",
+			"description": "What happens when every box of a special track is filled.\n\n  - `stop`: The track stays full and can no longer be marked.\n  - `rollover`: The track is cleared and marking continues, carrying over any ticks beyond the last box.",
+			"enum": [
+				"stop",
+				"rollover"
+			]
+		},
 		"SpecialTrackRollMethod": {
 			"title": "SpecialTrackRollMethod",
 			"description": "  - `miss`: An automatic miss.\n  - `weak_hit`: An automatic weak hit.\n  - `strong_hit`: An automatic strong hit.\n  - `player_choice`: The player chooses which roll option to use.\n  - `highest`: Use the roll option with the best/highest value.\n  - `lowest`: Use the roll option with the worst/lowest value.\n  - `all`: Use _every_ roll option at once.",
@@ -10224,7 +10434,8 @@
 			"type": "object",
 			"required": [
 				"label",
-				"description"
+				"description",
+				"experience_per_box_after_rollover"
 			],
 			"properties": {
 				"label": {
@@ -10245,6 +10456,27 @@
 					"description": "Is this track an optional rule?",
 					"type": "boolean"
 				},
+				"ticks_per_mark": {
+					"minimum": 1,
+					"default": 1,
+					"description": "The number of ticks added to this track each time it is marked. A box holds 4 ticks.",
+					"type": "integer"
+				},
+				"on_fill": {
+					"default": "stop",
+					"$ref": "#/definitions/SpecialTrackFillBehavior"
+				},
+				"experience_per_box": {
+					"minimum": 0,
+					"default": 0,
+					"description": "The experience earned for each box filled on this track.",
+					"type": "integer"
+				},
+				"experience_per_box_after_rollover": {
+					"minimum": 0,
+					"description": "The experience earned for each box filled on this track once it has rolled over. Use 0 for a track that doesn't roll over.",
+					"type": "integer"
+				},
 				"tags": {
 					"releaseStage": "experimental",
 					"$ref": "#/definitions/Tags"
@@ -10255,13 +10487,13 @@
 		"SpecialTrackType": {
 			"title": "SpecialTrackType",
 			"examples": [
-				"bonds_track",
+				"bonds",
 				"failure_track",
 				"quests_legacy",
 				"bonds_legacy",
 				"discoveries_legacy"
 			],
-			"description": "Special, ruleset-specific progress tracks. Usually, one exists per player character, and they persist through the life of the player character.\n'Canonical' examples:\n  * `bonds_track`, described in the Ironsworn Rulebook. For the Starforged legacy track, use `bonds_legacy` instead.\n  * `failure_track`, described in Ironsworn: Delve\n  * `quests_legacy`, `bonds_legacy`, and `discoveries_legacy`, described Ironsworn: Starforged\n\n",
+			"description": "Special, ruleset-specific progress tracks. Usually, one exists per player character, and they persist through the life of the player character.\n'Canonical' examples:\n  * `bonds`, described in the Ironsworn Rulebook. For the Starforged legacy track, use `bonds_legacy` instead.\n  * `failure_track`, described in Ironsworn: Delve\n  * `quests_legacy`, `bonds_legacy`, and `discoveries_legacy`, described Ironsworn: Starforged\n\n",
 			"$ref": "#/definitions/DictKey"
 		},
 		"StatKey": {
@@ -10667,8 +10899,10 @@
 										"#/definitions/RulesPackageId",
 										"#/definitions/RuleType",
 										"#/definitions/SemanticVersion",
+										"#/definitions/SpecialTrackFillBehavior",
 										"#/definitions/SpecialTrackRollMethod",
 										"#/definitions/SvgImageUrl",
+										"#/definitions/TrackKind",
 										"#/definitions/TruthId",
 										"#/definitions/TruthIdWildcard",
 										"#/definitions/TruthOptionId",
@@ -10840,6 +11074,74 @@
 				"icon": {
 					"description": "An icon associated with this input.",
 					"$ref": "#/definitions/SvgImageUrl"
+				}
+			},
+			"additionalProperties": false
+		},
+		"TrackKind": {
+			"title": "TrackKind",
+			"description": "The mechanical form of a type of track.\n\n  - `progress`: A progress track: ten boxes of four ticks each, marked according to a challenge rank.\n  - `clock`: A clock: a number of segments that are filled one at a time.\n  - `hybrid`: A progress track paired with a clock, like a scene challenge (Starforged).",
+			"enum": [
+				"progress",
+				"clock",
+				"hybrid"
+			]
+		},
+		"TrackRule": {
+			"title": "TrackRule",
+			"description": "Describes a type of track that players create during play, like a vow, a journey, a clock, or a scene challenge (Starforged). For tracks that belong to a player character for their whole life, see SpecialTrackRule.",
+			"type": "object",
+			"required": [
+				"label",
+				"track_kind"
+			],
+			"properties": {
+				"label": {
+					"description": "A label for this type of track.",
+					"examples": [
+						"vow",
+						"clock",
+						"scene challenge"
+					],
+					"$ref": "#/definitions/Label"
+				},
+				"track_kind": {
+					"$ref": "#/definitions/TrackKind"
+				},
+				"rollable": {
+					"default": false,
+					"description": "Can a progress roll be made against tracks of this type?",
+					"type": "boolean"
+				},
+				"segment_options": {
+					"default": [],
+					"examples": [
+						[
+							4,
+							6,
+							8,
+							10
+						]
+					],
+					"description": "The numbers of clock segments that a track of this type may have. Empty for tracks that don't have a clock.",
+					"type": "array",
+					"items": {
+						"minimum": 1,
+						"type": "integer"
+					}
+				},
+				"completion_moves": {
+					"default": [],
+					"examples": [
+						[
+							"move:starforged/scene_challenge/finish_the_scene"
+						]
+					],
+					"description": "The moves that are made to complete a track of this type, usually with a progress roll.",
+					"type": "array",
+					"items": {
+						"$ref": "#/definitions/AnyMoveId"
+					}
 				}
 			},
 			"additionalProperties": false
