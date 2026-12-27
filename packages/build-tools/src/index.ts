@@ -32,3 +32,4 @@ export {
 	validateIdRefs,
 	type IdRefReport
 } from './id-references.js'
+export { packageMetadata } from './package-metadata.js'

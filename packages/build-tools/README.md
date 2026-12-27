@@ -46,6 +46,45 @@ packageOutDir: dist/packages
 This writes flat `<package-id>.json` files, `manifest.json`, and `README.md`.
 Do not edit those generated files by hand.
 
+## Content package layout
+
+`buildContentPackages` writes one publishable npm package per content package,
+under `packageOutDir`:
+
+| File | Export | Contains |
+| --- | --- | --- |
+| `index.js`, `index.d.ts` | `.` | The package's data, typed as `Datasworn.Ruleset` or `Datasworn.Expansion` |
+| `json/<package-id>.json` | `./json/*` | The built package JSON |
+| `metadata.json`, `metadata.d.ts` | `./metadata` | The fields that list the package, typed as `RulesetMetadata` or `ExpansionMetadata` from core |
+| `package.json` | `./package.json` | The npm manifest |
+| Asset directories, such as `icons/` | `./<directory>/*` | Copies of the config's `assets` directories |
+| `migration/` | `./migration/*` | Copies of the config's `migration` directories |
+
+### `metadata.json`
+
+`metadata.json` lets an app list a package, for example in a package picker,
+without loading the package's full JSON:
+
+```ts
+import metadata from '@datasworn-community/ironsworn-classic-delve/metadata' with { type: 'json' }
+
+metadata.short_title ?? metadata.title
+```
+
+Its values are copied from the built package JSON, not from the build config,
+so `license` is the package's license URL rather than the npm package's SPDX
+identifier. It holds:
+
+- `_id`, `type` and `datasworn_version`
+- `ruleset`, for an expansion
+- `title`, `short_title`, `authors`, `license`, `url` and `date`
+- `expansion_dependencies`
+- `worlds`, with each world reduced to its `_id` and `name`
+
+A field the package doesn't have is left out, and so is `worlds` when the
+package has none. `packageMetadata(data)` from the package root returns the
+same object for a package built in memory.
+
 ## Expansion dependencies
 
 Build configs fill each package's `expansion_dependencies` field:

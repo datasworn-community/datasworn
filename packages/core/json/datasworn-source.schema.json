@@ -2,7 +2,7 @@
 	"$schema": "http://json-schema.org/draft-07/schema#",
 	"$id": "https://ironswornrpg.com/datasworn-source.schema.json",
 	"$ref": "#/definitions/SourceRoot",
-	"title": "DataswornSource v0.4.0",
+	"title": "DataswornSource v0.5.0",
 	"description": "Source data schema for Datasworn, which describes game rules compatible with the Ironsworn tabletop roleplaying game by Shawn Tomkin.\n\nThe source data omits IDs, and makes properties that provide a default value optional; these values are inserted during validation/processing to produce the JSON for distribution.",
 	"definitions": {
 		"SourceRoot": {
@@ -153,7 +153,7 @@
 								"datasworn_version": {
 									"description": "The version of the Datasworn format used by this data.",
 									"pattern": "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(?:-((?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\\.(?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\\+([0-9a-zA-Z-]+(?:\\.[0-9a-zA-Z-]+)*))?$",
-									"const": "0.4.0",
+									"const": "0.5.0",
 									"type": "string"
 								},
 								"ruleset": {
@@ -5455,11 +5455,20 @@
 				"datasworn_version": {
 					"description": "The version of the Datasworn format used by this data.",
 					"pattern": "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(?:-((?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\\.(?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\\+([0-9a-zA-Z-]+(?:\\.[0-9a-zA-Z-]+)*))?$",
-					"const": "0.4.0",
+					"const": "0.5.0",
 					"type": "string"
 				},
 				"description": {
 					"$ref": "#/definitions/MarkdownString"
+				},
+				"short_title": {
+					"description": "A short display name for this package, for places where `title` is too long, such as a list of packages. It usually drops what the ruleset's name already says.",
+					"examples": [
+						"Delve",
+						"Starforged",
+						"Sundered Isles"
+					],
+					"$ref": "#/definitions/Label"
 				},
 				"title": {
 					"description": "The title of the source document.",
@@ -9260,11 +9269,20 @@
 				"datasworn_version": {
 					"description": "The version of the Datasworn format used by this data.",
 					"pattern": "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(?:-((?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\\.(?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\\+([0-9a-zA-Z-]+(?:\\.[0-9a-zA-Z-]+)*))?$",
-					"const": "0.4.0",
+					"const": "0.5.0",
 					"type": "string"
 				},
 				"description": {
 					"$ref": "#/definitions/MarkdownString"
+				},
+				"short_title": {
+					"description": "A short display name for this package, for places where `title` is too long, such as a list of packages. It usually drops what the ruleset's name already says.",
+					"examples": [
+						"Delve",
+						"Starforged",
+						"Sundered Isles"
+					],
+					"$ref": "#/definitions/Label"
 				},
 				"title": {
 					"description": "The title of the source document.",

@@ -18,6 +18,7 @@ import {
 	withoutMissingOptionalTargets
 } from '../expansion-dependencies.js'
 import { validateIdRefs } from '../id-references.js'
+import { packageMetadata } from '../package-metadata.js'
 
 const require = createRequire(import.meta.url)
 
@@ -410,9 +411,13 @@ function packageJsonFor(
 				default: './index.js'
 			},
 			'./json/*': './json/*',
+			'./metadata': {
+				types: './metadata.d.ts',
+				default: './metadata.json'
+			},
 			'./package.json': './package.json'
 		},
-		files: ['index.js', 'index.d.ts', 'json'],
+		files: ['index.js', 'index.d.ts', 'json', 'metadata.json', 'metadata.d.ts'],
 		dependencies: packageDependencies,
 		...(optionalDependencies.length > 0
 			? {
@@ -585,7 +590,15 @@ async function writePublishableArtifacts(
 			path.join(packageDir, 'index.d.ts'),
 			`import type { Datasworn } from '@datasworn-community/core'\n\ndeclare const data: Datasworn.${packageType}\n${namedExports}\nexport default data\n`
 		),
-		writeFile(path.join(jsonDir, `${config.id}.json`), stableJson(result.data))
+		writeFile(path.join(jsonDir, `${config.id}.json`), stableJson(result.data)),
+		writeFile(
+			path.join(packageDir, 'metadata.json'),
+			stableJson(packageMetadata(result.data))
+		),
+		writeFile(
+			path.join(packageDir, 'metadata.d.ts'),
+			`import type { ${packageType}Metadata } from '@datasworn-community/core'\n\ndeclare const metadata: ${packageType}Metadata\nexport default metadata\n`
+		)
 	])
 
 	return { ...result, config, packageDir, packageJson }
