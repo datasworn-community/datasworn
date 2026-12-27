@@ -1,11 +1,12 @@
-import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import path from 'node:path'
 
 import {
 	DATASWORN_SCHEMA_VERSION,
 	IdElements,
-	type Datasworn
+	type Datasworn,
+	type Migrations
 } from '@datasworn-community/core'
 
 import {
@@ -17,6 +18,7 @@ import {
 	validateExpansionDependencies,
 	withoutMissingOptionalTargets
 } from '../expansion-dependencies.js'
+import { combineIdMaps } from '../id-maps.js'
 import { validateIdRefs } from '../id-references.js'
 import { packageMetadata } from '../package-metadata.js'
 
@@ -540,16 +542,48 @@ async function copyPackageAssets(
 	packageJson.files.sort((left, right) => left.localeCompare(right, 'en-US'))
 }
 
-async function copyPackageMigrationArtifacts(
+const migrationVersionPattern = /^(\d+)\.(\d+)\.(\d+)$/
+
+function compareMigrationVersions(left: string, right: string): number {
+	const leftParts = migrationVersionPattern.exec(left)!.slice(1).map(Number)
+	const rightParts = migrationVersionPattern.exec(right)!.slice(1).map(Number)
+	for (const [index, part] of leftParts.entries())
+		if (part !== rightParts[index]) return part - rightParts[index]
+	return 0
+}
+
+// The `id_map.json` of each version directory, oldest version first.
+async function versionedIdMaps(
+	migrationDir: string
+): Promise<Migrations.ReplacementMapData[]> {
+	const versions = (await readdir(migrationDir, { withFileTypes: true }))
+		.filter((entry) => entry.isDirectory() && migrationVersionPattern.test(entry.name))
+		.map((entry) => entry.name)
+		.sort(compareMigrationVersions)
+	const maps: Migrations.ReplacementMapData[] = []
+
+	for (const version of versions) {
+		let text: string
+		try {
+			text = await readFile(path.join(migrationDir, version, 'id_map.json'), 'utf8')
+		} catch (error) {
+			if ((error as NodeJS.ErrnoException).code === 'ENOENT') continue
+			throw error
+		}
+		maps.push(JSON.parse(text) as Migrations.ReplacementMapData)
+	}
+
+	return maps
+}
+
+async function writePackageMigrationArtifacts(
 	config: ContentPackageBuildConfig,
 	packageDir: string,
 	packageJson: PackageJson
 ): Promise<void> {
-	const sources = migrationDirs(config)
-	if (sources.length === 0) return
-
 	const target = path.join(packageDir, 'migration')
-	for (const source of sources) {
+	await mkdir(target, { recursive: true })
+	for (const source of migrationDirs(config)) {
 		await cp(source, target, {
 			recursive: true,
 			force: true,
@@ -557,7 +591,26 @@ async function copyPackageMigrationArtifacts(
 		})
 	}
 
+	const idMapJson = stableJson(combineIdMaps(await versionedIdMaps(target)))
+	await Promise.all([
+		writeFile(path.join(target, 'id_map.json'), idMapJson),
+		// The map is written into the module, so importing it needs no JSON
+		// import support from the consumer's runtime or bundler.
+		writeFile(
+			path.join(target, 'index.js'),
+			`const idMap = ${idMapJson.trimEnd()}\n\nexport { idMap }\nexport default idMap\n`
+		),
+		writeFile(
+			path.join(target, 'index.d.ts'),
+			`import type { Migrations } from '@datasworn-community/core'\n\ndeclare const idMap: Migrations.ReplacementMapData\nexport { idMap }\nexport default idMap\n`
+		)
+	])
+
 	if (!packageJson.files.includes('migration')) packageJson.files.push('migration')
+	packageJson.exports['./migration'] = {
+		types: './migration/index.d.ts',
+		default: './migration/index.js'
+	}
 	packageJson.exports['./migration/*'] = './migration/*'
 	packageJson.files.sort((left, right) => left.localeCompare(right, 'en-US'))
 }
@@ -589,7 +642,7 @@ async function writePublishableArtifacts(
 
 	await mkdir(jsonDir, { recursive: true })
 	await copyPackageAssets(config, packageDir, packageJson)
-	await copyPackageMigrationArtifacts(config, packageDir, packageJson)
+	await writePackageMigrationArtifacts(config, packageDir, packageJson)
 	await Promise.all([
 		writeFile(path.join(packageDir, 'package.json'), stableJson(packageJson)),
 		writeFile(

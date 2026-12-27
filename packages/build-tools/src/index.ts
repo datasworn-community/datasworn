@@ -27,6 +27,7 @@ export {
 	withoutMissingOptionalTargets,
 	type ExpansionDependencyReport
 } from './expansion-dependencies.js'
+export { combineIdMaps } from './id-maps.js'
 export {
 	extractIdRefs,
 	validateIdRefs,

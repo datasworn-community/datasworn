@@ -10,6 +10,7 @@ import {
 	type PackageMetadata
 } from '@datasworn-community/core'
 import {
+	combineIdMaps,
 	extractIdRefs,
 	RulesPackageBuilder,
 	validateDiceRange,
@@ -1416,6 +1417,155 @@ describe('buildContentPackages', () => {
 		})
 
 		expect(result.buildOrder).toEqual(['base', 'expansion'])
+	})
+})
+
+describe('combineIdMaps', () => {
+	test('chains a rename through later maps', () => {
+		expect(
+			combineIdMaps([{ a: 'b' }, { b: 'c' }, { c: 'd' }])
+		).toEqual({ a: 'd', b: 'd', c: 'd' })
+	})
+
+	test('keeps entries that later maps do not touch', () => {
+		expect(combineIdMaps([{ a: 'b' }, { x: 'y' }])).toEqual({ a: 'b', x: 'y' })
+	})
+
+	test('maps an ID to null when a later map removes its target', () => {
+		expect(combineIdMaps([{ a: 'b', gone: null }, { b: null }])).toEqual({
+			a: null,
+			gone: null,
+			b: null
+		})
+	})
+
+	test('uses the later map when two maps have the same old ID', () => {
+		expect(combineIdMaps([{ a: 'b' }, { a: 'c' }])).toEqual({ a: 'c' })
+	})
+
+	test('returns an empty map when there are no maps', () => {
+		expect(combineIdMaps([])).toEqual({})
+	})
+})
+
+describe('buildContentPackages migration module', () => {
+	async function buildWithMigrations(
+		idMaps: Record<string, Record<string, string | null>>
+	) {
+		const workDir = await mkdtemp(path.join(tmpdir(), 'datasworn-content-'))
+		const sourceDir = path.join(workDir, 'source', 'base')
+		const migrationSource = path.join(workDir, 'migration', 'base')
+		const packageOutDir = path.join(workDir, 'packages')
+		await writeMinimalRuleset(sourceDir, 'base')
+		for (const [version, idMap] of Object.entries(idMaps)) {
+			await mkdir(path.join(migrationSource, version), { recursive: true })
+			await writeFile(
+				path.join(migrationSource, version, 'id_map.json'),
+				JSON.stringify(idMap)
+			)
+		}
+
+		await buildContentPackages({
+			outDir: path.join(workDir, 'datasworn'),
+			packageOutDir,
+			repository,
+			packages: [
+				{
+					id: 'base',
+					type: 'ruleset',
+					source: sourceDir,
+					packageName: '@datasworn-community/base',
+					schemaLine,
+					...(Object.keys(idMaps).length > 0
+						? { migration: [migrationSource] }
+						: {})
+				}
+			]
+		})
+
+		return path.join(packageOutDir, 'base')
+	}
+
+	async function importIdMap(packageDir: string) {
+		return (await import(path.join(packageDir, 'migration', 'index.js'))) as {
+			default: Record<string, string | null>
+			idMap: Record<string, string | null>
+		}
+	}
+
+	test('combines the ID maps of every version, oldest first', async () => {
+		const packageDir = await buildWithMigrations({
+			'0.10.0': { 'move:base/second': 'move:base/third' },
+			'0.2.0': { 'base/moves/first': 'move:base/second', 'base/old': null }
+		})
+
+		const { default: idMap } = await importIdMap(packageDir)
+
+		expect(idMap).toEqual({
+			'base/moves/first': 'move:base/third',
+			'base/old': null,
+			'move:base/second': 'move:base/third'
+		})
+	})
+
+	test('exports the combined map as a typed ./migration module and as JSON', async () => {
+		const packageDir = await buildWithMigrations({
+			'0.1.0': { 'base/moves/first': 'move:base/first' }
+		})
+
+		const packageJson = JSON.parse(
+			await readFile(path.join(packageDir, 'package.json'), 'utf8')
+		) as { exports: Record<string, unknown>; files: string[] }
+		const idMapModule = await importIdMap(packageDir)
+
+		expect(packageJson.exports['./migration']).toEqual({
+			types: './migration/index.d.ts',
+			default: './migration/index.js'
+		})
+		expect(packageJson.exports['./migration/*']).toBe('./migration/*')
+		expect(packageJson.files).toContain('migration')
+		expect(idMapModule.idMap).toBe(idMapModule.default)
+		expect(
+			JSON.parse(
+				await readFile(path.join(packageDir, 'migration', 'id_map.json'), 'utf8')
+			)
+		).toEqual(idMapModule.default)
+		expect(
+			await readFile(path.join(packageDir, 'migration', 'index.d.ts'), 'utf8')
+		).toBe(
+			"import type { Migrations } from '@datasworn-community/core'\n\ndeclare const idMap: Migrations.ReplacementMapData\nexport { idMap }\nexport default idMap\n"
+		)
+	})
+
+	test('keeps each version\'s own ID map beside the combined one', async () => {
+		const packageDir = await buildWithMigrations({
+			'0.1.0': { 'base/moves/first': 'move:base/first' }
+		})
+
+		expect(
+			JSON.parse(
+				await readFile(
+					path.join(packageDir, 'migration', '0.1.0', 'id_map.json'),
+					'utf8'
+				)
+			)
+		).toEqual({ 'base/moves/first': 'move:base/first' })
+	})
+
+	test('exports an empty map from a package with no migration directories', async () => {
+		const packageDir = await buildWithMigrations({})
+
+		const packageJson = JSON.parse(
+			await readFile(path.join(packageDir, 'package.json'), 'utf8')
+		) as { exports: Record<string, unknown>; files: string[] }
+		const { default: idMap } = await importIdMap(packageDir)
+
+		expect(idMap).toEqual({})
+		expect(packageJson.exports['./migration']).toEqual({
+			types: './migration/index.d.ts',
+			default: './migration/index.js'
+		})
+		expect(packageJson.files).toContain('migration')
 	})
 })
 
