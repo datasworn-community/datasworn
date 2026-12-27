@@ -30,10 +30,11 @@ Use `title` when a package has no `short_title`.
 
 ## Package metadata
 
-Content packages built with `@datasworn-community/build-tools` ship a
-`metadata.json` beside their data, exported as `./metadata`. It holds the
-fields an app needs to list the package, so the app doesn't have to load the
-package's full JSON first. `PackageMetadata` types that file. It is a union of
+Content packages built with `@datasworn-community/build-tools` ship their
+metadata beside their data, as the `./metadata` module and as
+`./metadata.json`. It holds the fields an app needs to list the package, so the
+app doesn't have to load the package's full JSON first. `PackageMetadata` types
+it. It is a union of
 `RulesetMetadata` and `ExpansionMetadata`, told apart by `type`:
 
 ```ts

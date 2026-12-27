@@ -55,21 +55,27 @@ under `packageOutDir`:
 | --- | --- | --- |
 | `index.js`, `index.d.ts` | `.` | The package's data, typed as `Datasworn.Ruleset` or `Datasworn.Expansion` |
 | `json/<package-id>.json` | `./json/*` | The built package JSON |
-| `metadata.json`, `metadata.d.ts` | `./metadata` | The fields that list the package, typed as `RulesetMetadata` or `ExpansionMetadata` from core |
+| `metadata.js`, `metadata.d.ts` | `./metadata` | The fields that list the package, typed as `RulesetMetadata` or `ExpansionMetadata` from core |
+| `metadata.json` | `./metadata.json` | The same fields as plain JSON |
 | `package.json` | `./package.json` | The npm manifest |
 | Asset directories, such as `icons/` | `./<directory>/*` | Copies of the config's `assets` directories |
 | `migration/` | `./migration/*` | Copies of the config's `migration` directories |
 
-### `metadata.json`
+### Package metadata
 
-`metadata.json` lets an app list a package, for example in a package picker,
-without loading the package's full JSON:
+The metadata lets an app list a package, for example in a package picker,
+without loading the package's full JSON. `./metadata` is a typed module, and it
+needs no JSON import support:
 
 ```ts
-import metadata from '@datasworn-community/ironsworn-classic-delve/metadata' with { type: 'json' }
+import metadata from '@datasworn-community/ironsworn-classic-delve/metadata'
 
 metadata.short_title ?? metadata.title
 ```
+
+The module also exports the object as `metadata`. `./metadata.json` holds the
+same object for consumers that read the file without running code, such as a
+fetch from a CDN.
 
 Its values are copied from the built package JSON, not from the build config,
 so `license` is the package's license URL rather than the npm package's SPDX

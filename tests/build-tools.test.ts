@@ -1257,7 +1257,7 @@ describe('buildContentPackages', () => {
 		expect(metadata.license).toBe(builtPackage.license)
 	})
 
-	test('exports metadata.json as ./metadata with a type declaration', async () => {
+	test('exports the metadata as a typed ./metadata module and as ./metadata.json', async () => {
 		const workDir = await mkdtemp(path.join(tmpdir(), 'datasworn-content-'))
 		const baseSource = path.join(workDir, 'source', 'base')
 		const expansionSource = path.join(workDir, 'source', 'addon')
@@ -1292,13 +1292,23 @@ describe('buildContentPackages', () => {
 			await readFile(path.join(packageOutDir, 'base', 'package.json'), 'utf8')
 		) as { exports: Record<string, unknown>; files: string[] }
 
+		const metadataModule = (await import(
+			path.join(packageOutDir, 'addon', 'metadata.js')
+		)) as { default: PackageMetadata; metadata: PackageMetadata }
+		const metadataJson = JSON.parse(
+			await readFile(path.join(packageOutDir, 'addon', 'metadata.json'), 'utf8')
+		) as PackageMetadata
+
 		expect(packageJson.exports['./metadata']).toEqual({
 			types: './metadata.d.ts',
-			default: './metadata.json'
+			default: './metadata.js'
 		})
+		expect(packageJson.exports['./metadata.json']).toBe('./metadata.json')
 		expect(packageJson.files).toEqual(
-			expect.arrayContaining(['metadata.json', 'metadata.d.ts'])
+			expect.arrayContaining(['metadata.js', 'metadata.d.ts', 'metadata.json'])
 		)
+		expect(metadataModule.default).toEqual(metadataJson)
+		expect(metadataModule.metadata).toBe(metadataModule.default)
 		expect({
 			ruleset: await readFile(
 				path.join(packageOutDir, 'base', 'metadata.d.ts'),
@@ -1310,9 +1320,9 @@ describe('buildContentPackages', () => {
 			)
 		}).toEqual({
 			ruleset:
-				"import type { RulesetMetadata } from '@datasworn-community/core'\n\ndeclare const metadata: RulesetMetadata\nexport default metadata\n",
+				"import type { RulesetMetadata } from '@datasworn-community/core'\n\ndeclare const metadata: RulesetMetadata\nexport { metadata }\nexport default metadata\n",
 			expansion:
-				"import type { ExpansionMetadata } from '@datasworn-community/core'\n\ndeclare const metadata: ExpansionMetadata\nexport default metadata\n"
+				"import type { ExpansionMetadata } from '@datasworn-community/core'\n\ndeclare const metadata: ExpansionMetadata\nexport { metadata }\nexport default metadata\n"
 		})
 	})
 
