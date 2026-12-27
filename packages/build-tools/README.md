@@ -8,6 +8,9 @@ the files, validates the built package, and writes distribution JSON.
 
 `datasworn-migrate` applies Datasworn ID replacement maps to JSON files.
 
+Changes in each release, including breaking changes and how to migrate, are in
+the [changelog](https://github.com/datasworn-community/datasworn/blob/main/CHANGELOG.md).
+
 ## Entry points
 
 Despite the package name, most of what this package exports is portable. It has

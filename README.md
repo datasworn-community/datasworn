@@ -8,6 +8,9 @@ Content lives elsewhere: [`official-content`](https://github.com/datasworn-commu
 
 Files copied or adapted from upstream Datasworn are recorded in `PROVENANCE.md`.
 
+What changed in each release, and how to migrate across breaking changes, is in
+[`CHANGELOG.md`](CHANGELOG.md).
+
 ## Developer guide
 
 ### Prerequisites
@@ -78,7 +81,10 @@ workspace symlink to core's **built** `dist/`, not its `src/`.
    or bumping `DATASWORN_SCHEMA_VERSION` (`packages/core/src/DataswornVersion.ts`),
    see [Schema + type generation](#schema--type-generation) below — you must
    run `bun run generate` and commit its output.
-4. Run `bun run validate` before opening a PR; it's the same gate CI runs.
+4. If the change is one a consumer or content author would notice, add an
+   entry to `CHANGELOG.md` under the unreleased version. Put it under breaking
+   or non-breaking changes, and give a breaking change a migration note.
+5. Run `bun run validate` before opening a PR; it's the same gate CI runs.
 
 ### A note on `schema-source`
 
