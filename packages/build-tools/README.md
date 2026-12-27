@@ -49,6 +49,51 @@ packageOutDir: dist/packages
 This writes flat `<package-id>.json` files, `manifest.json`, and `README.md`.
 Do not edit those generated files by hand.
 
+## Content package layout
+
+`buildContentPackages` writes one publishable npm package per content package,
+under `packageOutDir`:
+
+| File | Export | Contains |
+| --- | --- | --- |
+| `index.js`, `index.d.ts` | `.` | The package's data, typed as `Datasworn.Ruleset` or `Datasworn.Expansion` |
+| `json/<package-id>.json` | `./json/*` | The built package JSON |
+| `metadata.js`, `metadata.d.ts` | `./metadata` | The fields that list the package, typed as `RulesetMetadata` or `ExpansionMetadata` from core |
+| `metadata.json` | `./metadata.json` | The same fields as plain JSON |
+| `package.json` | `./package.json` | The npm manifest |
+| Asset directories, such as `icons/` | `./<directory>/*` | Copies of the config's `assets` directories |
+| `migration/` | `./migration/*` | Copies of the config's `migration` directories |
+
+### Package metadata
+
+The metadata lets an app list a package, for example in a package picker,
+without loading the package's full JSON. `./metadata` is a typed module, and it
+needs no JSON import support:
+
+```ts
+import metadata from '@datasworn-community/ironsworn-classic-delve/metadata'
+
+metadata.short_title ?? metadata.title
+```
+
+The module also exports the object as `metadata`. `./metadata.json` holds the
+same object for consumers that read the file without running code, such as a
+fetch from a CDN.
+
+Its values are copied from the built package JSON, not from the build config,
+so `license` is the package's license URL rather than the npm package's SPDX
+identifier. It holds:
+
+- `_id`, `type` and `datasworn_version`
+- `ruleset`, for an expansion
+- `title`, `short_title`, `authors`, `license`, `url` and `date`
+- `expansion_dependencies`
+- `worlds`, with each world reduced to its `_id` and `name`
+
+A field the package doesn't have is left out, and so is `worlds` when the
+package has none. `packageMetadata(data)` from the package root returns the
+same object for a package built in memory.
+
 ## Expansion dependencies
 
 Build configs fill each package's `expansion_dependencies` field:

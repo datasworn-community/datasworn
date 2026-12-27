@@ -18,6 +18,7 @@ import {
 	withoutMissingOptionalTargets
 } from '../expansion-dependencies.js'
 import { validateIdRefs } from '../id-references.js'
+import { packageMetadata } from '../package-metadata.js'
 
 const require = createRequire(import.meta.url)
 
@@ -410,9 +411,21 @@ function packageJsonFor(
 				default: './index.js'
 			},
 			'./json/*': './json/*',
+			'./metadata': {
+				types: './metadata.d.ts',
+				default: './metadata.js'
+			},
+			'./metadata.json': './metadata.json',
 			'./package.json': './package.json'
 		},
-		files: ['index.js', 'index.d.ts', 'json'],
+		files: [
+			'index.js',
+			'index.d.ts',
+			'json',
+			'metadata.js',
+			'metadata.d.ts',
+			'metadata.json'
+		],
 		dependencies: packageDependencies,
 		...(optionalDependencies.length > 0
 			? {
@@ -572,6 +585,8 @@ async function writePublishableArtifacts(
 			? 'export { data }'
 			: `export { data, data as ${config.id} }`
 
+	const metadataJson = stableJson(packageMetadata(result.data))
+
 	await mkdir(jsonDir, { recursive: true })
 	await copyPackageAssets(config, packageDir, packageJson)
 	await copyPackageMigrationArtifacts(config, packageDir, packageJson)
@@ -585,7 +600,18 @@ async function writePublishableArtifacts(
 			path.join(packageDir, 'index.d.ts'),
 			`import type { Datasworn } from '@datasworn-community/core'\n\ndeclare const data: Datasworn.${packageType}\n${namedExports}\nexport default data\n`
 		),
-		writeFile(path.join(jsonDir, `${config.id}.json`), stableJson(result.data))
+		writeFile(path.join(jsonDir, `${config.id}.json`), stableJson(result.data)),
+		writeFile(path.join(packageDir, 'metadata.json'), metadataJson),
+		// The object is written into the module, so importing it needs no JSON
+		// import support from the consumer's runtime or bundler.
+		writeFile(
+			path.join(packageDir, 'metadata.js'),
+			`const metadata = ${metadataJson.trimEnd()}\n\nexport { metadata }\nexport default metadata\n`
+		),
+		writeFile(
+			path.join(packageDir, 'metadata.d.ts'),
+			`import type { ${packageType}Metadata } from '@datasworn-community/core'\n\ndeclare const metadata: ${packageType}Metadata\nexport { metadata }\nexport default metadata\n`
+		)
 	])
 
 	return { ...result, config, packageDir, packageJson }

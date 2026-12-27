@@ -6,7 +6,8 @@ import path from 'node:path'
 import {
 	DATASWORN_SCHEMA_VERSION,
 	type Datasworn,
-	type DataswornSource
+	type DataswornSource,
+	type PackageMetadata
 } from '@datasworn-community/core'
 import {
 	extractIdRefs,
@@ -1086,6 +1087,245 @@ describe('buildContentPackages', () => {
 		expect(generatedReadme).toContain('Do not edit these files by hand.')
 	})
 
+	test('writes the fields that list a ruleset to metadata.json', async () => {
+		const workDir = await mkdtemp(path.join(tmpdir(), 'datasworn-content-'))
+		const sourceDir = path.join(workDir, 'source', 'base')
+		const packageOutDir = path.join(workDir, 'packages')
+		await writeMinimalRuleset(sourceDir, 'base', {
+			title: 'Base: The Long Title',
+			short_title: 'Base',
+			truths: {
+				origin: {
+					name: 'Origin',
+					type: 'truth',
+					dice: '1d100',
+					_source: sourceInfo,
+					options: []
+				}
+			},
+			worlds: {
+				first: {
+					name: 'The First World',
+					type: 'world',
+					_source: sourceInfo,
+					truths: ['truth:base/origin']
+				}
+			}
+		})
+
+		await buildContentPackages({
+			outDir: path.join(workDir, 'datasworn'),
+			packageOutDir,
+			repository,
+			packages: [
+				{
+					id: 'base',
+					type: 'ruleset',
+					source: sourceDir,
+					packageName: '@datasworn-community/base',
+					schemaLine,
+					optionalDependencies: ['extra'],
+					publishDependencies: [
+						{
+							id: 'extra',
+							packageName: '@datasworn-community/extra',
+							schemaLine
+						}
+					]
+				}
+			]
+		})
+
+		const metadataText = await readFile(
+			path.join(packageOutDir, 'base', 'metadata.json'),
+			'utf8'
+		)
+		const metadata = JSON.parse(metadataText) as PackageMetadata
+
+		expect(metadata).toEqual({
+			_id: 'base',
+			type: 'ruleset',
+			datasworn_version: DATASWORN_SCHEMA_VERSION,
+			title: 'Base: The Long Title',
+			short_title: 'Base',
+			authors: [{ name: 'Datasworn Community' }],
+			license: 'https://opensource.org/licenses/MIT',
+			url: 'https://example.com',
+			date: '2026-01-01',
+			expansion_dependencies: { optional: ['extra'] },
+			worlds: {
+				first: { _id: 'world:base/first', name: 'The First World' }
+			}
+		})
+		expect(Object.keys(metadata)).toEqual([
+			'_id',
+			'type',
+			'datasworn_version',
+			'title',
+			'short_title',
+			'authors',
+			'license',
+			'url',
+			'date',
+			'expansion_dependencies',
+			'worlds'
+		])
+		expect(metadataText.endsWith('}\n')).toBe(true)
+	})
+
+	test('names the ruleset in an expansion\'s metadata.json and leaves out fields the package lacks', async () => {
+		const workDir = await mkdtemp(path.join(tmpdir(), 'datasworn-content-'))
+		const baseSource = path.join(workDir, 'source', 'base')
+		const expansionSource = path.join(workDir, 'source', 'addon')
+		const packageOutDir = path.join(workDir, 'packages')
+		await writeMinimalRuleset(baseSource, 'base')
+		await writeMinimalExpansion(expansionSource, 'addon', 'base')
+
+		await buildContentPackages({
+			outDir: path.join(workDir, 'datasworn'),
+			packageOutDir,
+			repository,
+			packages: [
+				{
+					id: 'base',
+					type: 'ruleset',
+					source: baseSource,
+					packageName: '@datasworn-community/base',
+					schemaLine
+				},
+				{
+					id: 'addon',
+					type: 'expansion',
+					source: expansionSource,
+					packageName: '@datasworn-community/addon',
+					schemaLine,
+					dependencies: ['base']
+				}
+			]
+		})
+
+		const metadata = JSON.parse(
+			await readFile(path.join(packageOutDir, 'addon', 'metadata.json'), 'utf8')
+		) as PackageMetadata
+
+		expect(metadata).toEqual({
+			_id: 'addon',
+			type: 'expansion',
+			ruleset: 'base',
+			datasworn_version: DATASWORN_SCHEMA_VERSION,
+			title: 'addon',
+			authors: [{ name: 'Datasworn Community' }],
+			license: 'https://opensource.org/licenses/MIT',
+			url: 'https://example.com',
+			date: '2026-01-01'
+		})
+	})
+
+	test('takes the metadata.json license from the package JSON, not the build config', async () => {
+		const workDir = await mkdtemp(path.join(tmpdir(), 'datasworn-content-'))
+		const sourceDir = path.join(workDir, 'source', 'base')
+		const packageOutDir = path.join(workDir, 'packages')
+		await writeMinimalRuleset(sourceDir, 'base', {
+			license: 'https://creativecommons.org/licenses/by/4.0'
+		})
+
+		await buildContentPackages({
+			outDir: path.join(workDir, 'datasworn'),
+			packageOutDir,
+			repository,
+			packages: [
+				{
+					id: 'base',
+					type: 'ruleset',
+					source: sourceDir,
+					packageName: '@datasworn-community/base',
+					schemaLine,
+					license: 'CC-BY-NC-SA-4.0'
+				}
+			]
+		})
+
+		const packageDir = path.join(packageOutDir, 'base')
+		const metadata = JSON.parse(
+			await readFile(path.join(packageDir, 'metadata.json'), 'utf8')
+		) as PackageMetadata
+		const builtPackage = JSON.parse(
+			await readFile(path.join(packageDir, 'json', 'base.json'), 'utf8')
+		) as Datasworn.RulesPackage
+
+		expect(metadata.license).toBe('https://creativecommons.org/licenses/by/4.0')
+		expect(metadata.license).toBe(builtPackage.license)
+	})
+
+	test('exports the metadata as a typed ./metadata module and as ./metadata.json', async () => {
+		const workDir = await mkdtemp(path.join(tmpdir(), 'datasworn-content-'))
+		const baseSource = path.join(workDir, 'source', 'base')
+		const expansionSource = path.join(workDir, 'source', 'addon')
+		const packageOutDir = path.join(workDir, 'packages')
+		await writeMinimalRuleset(baseSource, 'base')
+		await writeMinimalExpansion(expansionSource, 'addon', 'base')
+
+		await buildContentPackages({
+			outDir: path.join(workDir, 'datasworn'),
+			packageOutDir,
+			repository,
+			packages: [
+				{
+					id: 'base',
+					type: 'ruleset',
+					source: baseSource,
+					packageName: '@datasworn-community/base',
+					schemaLine
+				},
+				{
+					id: 'addon',
+					type: 'expansion',
+					source: expansionSource,
+					packageName: '@datasworn-community/addon',
+					schemaLine,
+					dependencies: ['base']
+				}
+			]
+		})
+
+		const packageJson = JSON.parse(
+			await readFile(path.join(packageOutDir, 'base', 'package.json'), 'utf8')
+		) as { exports: Record<string, unknown>; files: string[] }
+
+		const metadataModule = (await import(
+			path.join(packageOutDir, 'addon', 'metadata.js')
+		)) as { default: PackageMetadata; metadata: PackageMetadata }
+		const metadataJson = JSON.parse(
+			await readFile(path.join(packageOutDir, 'addon', 'metadata.json'), 'utf8')
+		) as PackageMetadata
+
+		expect(packageJson.exports['./metadata']).toEqual({
+			types: './metadata.d.ts',
+			default: './metadata.js'
+		})
+		expect(packageJson.exports['./metadata.json']).toBe('./metadata.json')
+		expect(packageJson.files).toEqual(
+			expect.arrayContaining(['metadata.js', 'metadata.d.ts', 'metadata.json'])
+		)
+		expect(metadataModule.default).toEqual(metadataJson)
+		expect(metadataModule.metadata).toBe(metadataModule.default)
+		expect({
+			ruleset: await readFile(
+				path.join(packageOutDir, 'base', 'metadata.d.ts'),
+				'utf8'
+			),
+			expansion: await readFile(
+				path.join(packageOutDir, 'addon', 'metadata.d.ts'),
+				'utf8'
+			)
+		}).toEqual({
+			ruleset:
+				"import type { RulesetMetadata } from '@datasworn-community/core'\n\ndeclare const metadata: RulesetMetadata\nexport { metadata }\nexport default metadata\n",
+			expansion:
+				"import type { ExpansionMetadata } from '@datasworn-community/core'\n\ndeclare const metadata: ExpansionMetadata\nexport { metadata }\nexport default metadata\n"
+		})
+	})
+
 	test('requires repository metadata for generated package manifests', async () => {
 		await expect(
 			buildContentPackages({
@@ -1378,6 +1618,70 @@ describe('expansion_dependencies schema', () => {
 				outDir: path.join(workDir, 'out')
 			})
 		).rejects.toThrow('source validation failed')
+	})
+})
+
+describe('short_title schema', () => {
+	test('keeps a ruleset\'s short_title in the built package', async () => {
+		const workDir = await mkdtemp(path.join(tmpdir(), 'datasworn-build-'))
+		const sourceDir = path.join(workDir, 'source')
+		await writeMinimalRuleset(sourceDir, 'fixture', { short_title: 'Fixture' })
+
+		const result = await buildRulesPackage({
+			id: 'fixture',
+			type: 'ruleset',
+			source: sourceDir,
+			outDir: path.join(workDir, 'out')
+		})
+
+		expect(result.data.short_title).toBe('Fixture')
+	})
+
+	test('keeps an expansion\'s short_title in the built package', async () => {
+		const workDir = await mkdtemp(path.join(tmpdir(), 'datasworn-build-'))
+		const sourceDir = path.join(workDir, 'source')
+		await writeMinimalExpansion(sourceDir, 'fixture', 'base', {
+			short_title: 'Fixture'
+		})
+
+		const result = await buildRulesPackage({
+			id: 'fixture',
+			type: 'expansion',
+			source: sourceDir,
+			outDir: path.join(workDir, 'out')
+		})
+
+		expect(result.data.short_title).toBe('Fixture')
+	})
+
+	test('leaves short_title out when the source omits it', async () => {
+		const workDir = await mkdtemp(path.join(tmpdir(), 'datasworn-build-'))
+		const sourceDir = path.join(workDir, 'source')
+		await writeMinimalRuleset(sourceDir, 'fixture')
+
+		const result = await buildRulesPackage({
+			id: 'fixture',
+			type: 'ruleset',
+			source: sourceDir,
+			outDir: path.join(workDir, 'out')
+		})
+
+		expect('short_title' in result.data).toBe(false)
+	})
+
+	test('rejects a short_title that is not a string', async () => {
+		const workDir = await mkdtemp(path.join(tmpdir(), 'datasworn-build-'))
+		const sourceDir = path.join(workDir, 'source')
+		await writeMinimalRuleset(sourceDir, 'fixture', { short_title: 5 })
+
+		await expect(
+			buildRulesPackage({
+				id: 'fixture',
+				type: 'ruleset',
+				source: sourceDir,
+				outDir: path.join(workDir, 'out')
+			})
+		).rejects.toThrow()
 	})
 })
 

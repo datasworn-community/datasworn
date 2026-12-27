@@ -2279,8 +2279,15 @@ export interface Expansion {
 	 * /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\+([0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*))?$/
 	 * ```
 	 */
-	datasworn_version: "0.4.0";
+	datasworn_version: "0.5.0";
 	description?: MarkdownString;
+	/**
+	 * A short display name for this package, for places where `title` is too long, such as a list of packages. It usually drops what the ruleset's name already says.
+	 * @example "Delve"
+	 * @example "Starforged"
+	 * @example "Sundered Isles"
+	 */
+	short_title?: Label;
 	/**
 	 * The title of the source document.
 	 * @example "Ironsworn Rulebook"
@@ -4370,8 +4377,15 @@ export interface Ruleset {
 	 * /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\+([0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*))?$/
 	 * ```
 	 */
-	datasworn_version: "0.4.0";
+	datasworn_version: "0.5.0";
 	description?: MarkdownString;
+	/**
+	 * A short display name for this package, for places where `title` is too long, such as a list of packages. It usually drops what the ruleset's name already says.
+	 * @example "Delve"
+	 * @example "Starforged"
+	 * @example "Sundered Isles"
+	 */
+	short_title?: Label;
 	/**
 	 * The title of the source document.
 	 * @example "Ironsworn Rulebook"
