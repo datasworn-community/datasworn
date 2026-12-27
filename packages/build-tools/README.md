@@ -84,6 +84,41 @@ A package without the field builds as before. If it references another
 expansion, the build result's `warnings` names those packages, and
 `datasworn-build` prints them.
 
+## Migration ID maps
+
+A content package's `migration` directories hold one `id_map.json` per version
+directory, such as `migration/0.1.0/id_map.json`. Each maps IDs that the
+version replaced to their new IDs, or to `null` for an ID that was removed.
+
+`buildContentPackages` copies those directories into the published package and
+also writes one combined map, from every old ID to its current ID:
+
+| File | Export | Contains |
+| --- | --- | --- |
+| `migration/index.js`, `migration/index.d.ts` | `./migration` | The combined map, typed as `Migrations.ReplacementMapData` from core |
+| `migration/id_map.json` | `./migration/id_map.json` | The combined map as plain JSON |
+| `migration/<version>/id_map.json` | `./migration/<version>/id_map.json` | That version's own map, as written in the source |
+
+```ts
+import classicIdMap from '@datasworn-community/ironsworn-classic/migration'
+import delveIdMap from '@datasworn-community/ironsworn-classic-delve/migration'
+
+export const idMap = { ...classicIdMap, ...delveIdMap }
+```
+
+The import doesn't name a version, so it keeps working when a package adds
+one. Every package has the export, and a package with no migration directories
+exports an empty map.
+
+The versions are combined oldest first, in version order, and renames are
+chained: when `0.1.0` maps `a` to `b` and `0.2.0` maps `b` to `c`, the combined
+map sends both `a` and `b` to `c`. An ID whose target a later version removes
+maps to `null`. When two versions have the same old ID, the later version's
+entry is used. Only directories named as a version, like `0.2.0`, are combined.
+
+`combineIdMaps(maps)` from the package root does the same for maps already in
+memory.
+
 ## In-memory builds
 
 Embedded consumers such as Iron Vault can compile already-parsed fragments with
