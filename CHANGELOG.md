@@ -1,0 +1,169 @@
+# Changelog
+
+Notable changes to `@datasworn-community/core` and
+`@datasworn-community/build-tools`, newest first. The two packages share one
+version, so one entry covers both.
+
+Each release lists its changes as **breaking** or **non-breaking**:
+
+- A breaking change can make existing source data fail to build, or existing
+  code fail to compile or misbehave. Each one comes with a migration note.
+- A non-breaking change needs no action. Deprecations are listed here, with
+  what to use instead.
+
+The schema is on a `0.x` line, which makes no stability promise, so a minor
+version such as `0.5` may contain breaking changes.
+
+Releases before 0.5.0 are described in the
+[GitHub releases](https://github.com/datasworn-community/datasworn/releases).
+
+## 0.5.0 (unreleased)
+
+Schema version `0.5.0`.
+
+### Breaking changes
+
+#### Rulesets describe initiative, momentum and special track behavior ([#64](https://github.com/datasworn-community/datasworn/pull/64))
+
+`rules` has four new fields: `tracks`, `initiative`, `momentum` and
+`challenge_ranks`. Each special track also says how it is marked and what
+happens when it fills, with `ticks_per_mark`, `on_fill`, `experience_per_box`
+and `experience_per_box_after_rollover`.
+
+This is breaking in two places:
+
+- **Ruleset source data.** A ruleset must write `rules.initiative`,
+  `rules.momentum`, and `experience_per_box_after_rollover` on each of its
+  special tracks. Expansions need none of them.
+- **Built data and types.** In a built ruleset all of the new fields are
+  present, so `Datasworn.Rules` and `Datasworn.SpecialTrackRule` have new
+  required properties. Code that only reads rules is unaffected. Code that
+  creates these objects by hand, such as test fixtures, no longer compiles
+  until it supplies them.
+
+**Migration**
+
+Add the required fields to each ruleset's rules. `momentum` may be empty, which
+gives the standard Ironsworn values (minimum -6, maximum 10, reset 2, starting
+value 2, and a penalty of 1 per impact to the maximum and to the reset):
+
+```yaml
+rules:
+  initiative:
+    label: initiative
+    states:
+      has_initiative: { label: Has Initiative }
+      no_initiative: { label: No Initiative }
+      out_of_combat: { label: Out of Combat }
+  momentum: {}
+  special_tracks:
+    quests_legacy:
+      # ...existing fields
+      on_fill: rollover
+      experience_per_box: 2
+      experience_per_box_after_rollover: 1
+```
+
+`tracks` and `challenge_ranks` default to `{}`, and the other special track
+fields have defaults (`ticks_per_mark: 1`, `on_fill: stop`,
+`experience_per_box: 0`), so a ruleset can add those when it is ready.
+
+For hand-built `Rules` objects, add `tracks: {}`, `challenge_ranks: {}`,
+`initiative` and `momentum`, and add the four new fields to each special track.
+
+#### Content packages must be rebuilt for the 0.5 schema line
+
+`datasworn_version` is now `0.5.0`. Packages built for 0.4 don't validate
+against the 0.5 schema, and a 0.4 build config doesn't build with 0.5
+build-tools.
+
+**Migration**
+
+- In a content repository, update `@datasworn-community/core` and
+  `@datasworn-community/build-tools` to `0.5`, set each package's `schemaLine`
+  to `"0.5"` in the build config, and rebuild.
+- In an app, update core and every content package to their `0.5` versions
+  together.
+
+No IDs changed in this release, so stored IDs need no migration. The `0.5.0`
+ID map is empty.
+
+### Non-breaking changes
+
+#### Track types in rules ([#64](https://github.com/datasworn-community/datasworn/pull/64), [#66](https://github.com/datasworn-community/datasworn/pull/66))
+
+`rules.tracks` lists a ruleset's track types. Each has a `label` and a
+`track_kind` of `progress`, `clock` or `hybrid`, which decides its settings:
+`progress` (`rollable`, `completion_moves`) for progress and hybrid tracks, and
+`clock` (`segment_options`) for clock and hybrid tracks.
+
+```yaml
+rules:
+  tracks:
+    vow:
+      label: vow
+      track_kind: progress
+      progress:
+        rollable: true
+        completion_moves: [move:classic/quest/fulfill_your_vow]
+    clock:
+      label: clock
+      track_kind: clock
+      clock: { segment_options: [4, 6, 8, 10] }
+```
+
+#### Progress moves name their track type ([#66](https://github.com/datasworn-community/datasworn/pull/66))
+
+A progress move can name its track type with `track_type`, a key of
+`rules.tracks`.
+
+**Deprecated:** the move's inline `tracks` description and
+`ProgressTrackTypeInfo`. Use `track_type` instead. Both are still present.
+
+#### Challenge ranks in rules ([#64](https://github.com/datasworn-community/datasworn/pull/64), [#65](https://github.com/datasworn-community/datasworn/pull/65))
+
+`rules.challenge_ranks` lists a ruleset's challenge ranks, each with a `label`
+and its `progress_ticks` per mark. A rank is identified by its key. NPCs, NPC
+variants and delve sites can name their rank with `challenge_rank`:
+
+```yaml
+wolf:
+  name: Wolf
+  rank: 2
+  challenge_rank: dangerous
+```
+
+Builds fail when a `challenge_rank` is not a key of `rules.challenge_ranks` in
+the package, its ruleset or an expansion it lists in `expansion_dependencies`.
+`validateChallengeRanks` in build-tools runs the same check on its own.
+
+**Deprecated:** the numeric `rank` on NPCs, NPC variants and delve sites, and
+the `ChallengeRank` type. Use `challenge_rank` instead. `rank` is still
+required.
+
+#### Short package titles ([#67](https://github.com/datasworn-community/datasworn/pull/67))
+
+Rulesets and expansions have an optional `short_title`: a short display name,
+such as `Delve` for `Ironsworn: Delve`.
+
+#### Package metadata ([#67](https://github.com/datasworn-community/datasworn/pull/67))
+
+Each content package exports `./metadata`, a typed module with the fields an
+app needs to list the package without loading its data, and the same object as
+`./metadata.json`. Core exports the `PackageMetadata` type, and build-tools
+exports `packageMetadata`.
+
+```ts
+import metadata from '@datasworn-community/ironsworn-classic-delve/metadata'
+```
+
+#### Combined ID maps ([#68](https://github.com/datasworn-community/datasworn/pull/68))
+
+Each content package exports `./migration`, a typed module with one map from
+every old ID to its current ID, combined from the ID maps of all its versions.
+Each version's own `migration/<version>/id_map.json` is still shipped.
+build-tools exports `combineIdMaps`.
+
+```ts
+import idMap from '@datasworn-community/ironsworn-classic/migration'
+```
