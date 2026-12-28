@@ -51,7 +51,16 @@ export const MoveProgressRoll = Assign(
 	),
 	Type.Object({
 		// is_progress_move: Type.Literal(true, { default: true }),
+		track_type: Type.Optional(
+			Type.Ref(Progress.TrackType, {
+				description:
+					"The type of track that this move rolls on, as a key of the ruleset's `rules.tracks`."
+			})
+		),
 		tracks: Type.Ref(Progress.ProgressTrackTypeInfo, {
+			deprecated: true,
+			remarks:
+				"Deprecated in favor of `track_type`, which points at the ruleset's `rules.tracks`.",
 			description:
 				'Describes the common features of progress tracks associated with this move.'
 		})
@@ -59,7 +68,7 @@ export const MoveProgressRoll = Assign(
 	{
 		title: 'Progress Move',
 		description:
-			'A progress move that rolls on a standard progress track type (whose features are defined by this move object). For progress rolls that use special tracks, see MoveSpecialTrack.',
+			"A progress move that rolls on a standard progress track type, named by `track_type` and described by the ruleset's `rules.tracks`. For progress rolls that use special tracks, see MoveSpecialTrack.",
 		$id: 'MoveProgressRoll'
 	}
 )

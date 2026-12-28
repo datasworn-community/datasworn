@@ -5247,7 +5247,13 @@
 					"const": "progress_roll",
 					"type": "string"
 				},
+				"track_type": {
+					"description": "The type of track that this move rolls on, as a key of the ruleset's `rules.tracks`.",
+					"$ref": "#/definitions/TrackType"
+				},
 				"tracks": {
+					"deprecated": true,
+					"remarks": "Deprecated in favor of `track_type`, which points at the ruleset's `rules.tracks`.",
 					"description": "Describes the common features of progress tracks associated with this move.",
 					"$ref": "#/definitions/ProgressTrackTypeInfo"
 				}
@@ -6443,7 +6449,7 @@
 		},
 		"MoveProgressRoll": {
 			"title": "Progress Move",
-			"description": "A progress move that rolls on a standard progress track type (whose features are defined by this move object). For progress rolls that use special tracks, see MoveSpecialTrack.",
+			"description": "A progress move that rolls on a standard progress track type, named by `track_type` and described by the ruleset's `rules.tracks`. For progress rolls that use special tracks, see MoveSpecialTrack.",
 			"type": "object",
 			"required": [
 				"_id",
@@ -6544,7 +6550,13 @@
 					"const": "progress_roll",
 					"type": "string"
 				},
+				"track_type": {
+					"description": "The type of track that this move rolls on, as a key of the ruleset's `rules.tracks`.",
+					"$ref": "#/definitions/TrackType"
+				},
 				"tracks": {
+					"deprecated": true,
+					"remarks": "Deprecated in favor of `track_type`, which points at the ruleset's `rules.tracks`.",
 					"description": "Describes the common features of progress tracks associated with this move.",
 					"$ref": "#/definitions/ProgressTrackTypeInfo"
 				}
@@ -9055,6 +9067,8 @@
 		},
 		"ProgressTrackTypeInfo": {
 			"title": "ProgressTrackTypeInfo",
+			"deprecated": true,
+			"remarks": "Deprecated in favor of the ruleset's `rules.tracks`, which a progress move points at with `track_type`.",
 			"description": "Describes the features of a type of progress track.",
 			"type": "object",
 			"required": [
@@ -11262,6 +11276,17 @@
 					"type": "string"
 				}
 			}
+		},
+		"TrackType": {
+			"title": "TrackType",
+			"examples": [
+				"vow",
+				"journey",
+				"combat",
+				"scene_challenge"
+			],
+			"description": "A type of track specified by the ruleset: a key of the ruleset's `rules.tracks`.",
+			"$ref": "#/definitions/DictKey"
 		},
 		"TriggerActionRoll": {
 			"title": "TriggerActionRoll",

@@ -50,6 +50,14 @@ export const SpecialTrackType = Type.Ref(Id.DictKey, {
 })
 
 export type SpecialTrackType = Static<typeof SpecialTrackType>
+export const TrackType = Type.Ref(Id.DictKey, {
+	$id: 'TrackType',
+	examples: ['vow', 'journey', 'combat', 'scene_challenge'],
+	description:
+		"A type of track specified by the ruleset: a key of the ruleset's `rules.tracks`."
+})
+export type TrackType = Static<typeof TrackType>
+
 export const ProgressTrackTypeInfo = Type.Object(
 	{
 		category: Type.Ref(Text.Label, {
@@ -68,6 +76,9 @@ export const ProgressTrackTypeInfo = Type.Object(
 	},
 	{
 		$id: 'ProgressTrackTypeInfo',
+		deprecated: true,
+		remarks:
+			"Deprecated in favor of the ruleset's `rules.tracks`, which a progress move points at with `track_type`.",
 		description: 'Describes the features of a type of progress track.'
 	}
 )

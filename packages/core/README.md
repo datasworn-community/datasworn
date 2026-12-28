@@ -120,7 +120,8 @@ package instead of knowing each ruleset in advance. Alongside `stats`,
   `clock` is a clock, and `hybrid` is a progress track paired with a clock,
   like a scene challenge. A type with a clock has a `clock` object, whose
   `segment_options` lists the segment counts a clock may have and needs at
-  least one.
+  least one. A progress move names the type it rolls on with `track_type`, a
+  key of `tracks`; its inline `tracks` property is deprecated.
 - `position` describes how much control a character has over a situation:
   initiative in classic Ironsworn, position in Starforged. `states` is a
   dictionary of the states, each with a `label` and an optional `description`.
