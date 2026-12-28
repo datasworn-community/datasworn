@@ -4933,12 +4933,35 @@ export interface SourceInfo {
 }
 
 /**
- * What happens when every box of a special track is filled.
+ * What happens when a special track is completely filled.
  * 
  *   - `stop`: The track stays full and can no longer be marked.
- *   - `rollover`: The track is cleared and marking continues, carrying over any ticks beyond the last box.
+ *   - `rollover`: The track is cleared and marking continues, carrying over any marks beyond the end of the track.
  */
 export type SpecialTrackFillBehavior = "stop" | "rollover"
+
+/**
+ * Describes the progress track of a special track: ten boxes of four ticks each.
+ */
+export interface SpecialTrackProgressRule {
+	/**
+	 * The number of ticks added to this track each time it is marked. A box holds 4 ticks.
+	 * @default 1
+	 * @minimum 1
+	 */
+	ticks_per_mark: number;
+	/**
+	 * The experience earned for each box filled on this track.
+	 * @default 0
+	 * @minimum
+	 */
+	experience_per_box: number;
+	/**
+	 * The experience earned for each box filled on this track once it has rolled over. Use 0 for a track that doesn't roll over.
+	 * @minimum
+	 */
+	experience_per_box_after_rollover: number;
+}
 
 /**
  *   - `miss`: An automatic miss.
@@ -4974,26 +4997,14 @@ export interface SpecialTrackRule {
 	 */
 	optional: boolean;
 	/**
-	 * The number of ticks added to this track each time it is marked. A box holds 4 ticks.
-	 * @default 1
-	 * @minimum 1
+	 * Which parts this special track has. Each kind carries its own settings in a property of the same name, so check this before reading them.
 	 */
-	ticks_per_mark: number;
+	track_kind: "progress";
+	progress: SpecialTrackProgressRule;
 	/**
 	 * @default "stop"
 	 */
 	on_fill: SpecialTrackFillBehavior;
-	/**
-	 * The experience earned for each box filled on this track.
-	 * @default 0
-	 * @minimum
-	 */
-	experience_per_box: number;
-	/**
-	 * The experience earned for each box filled on this track once it has rolled over. Use 0 for a track that doesn't roll over.
-	 * @minimum
-	 */
-	experience_per_box_after_rollover: number;
 	/**
 	 * @experimental
 	 */

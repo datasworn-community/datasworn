@@ -10379,11 +10379,40 @@
 		},
 		"SpecialTrackFillBehavior": {
 			"title": "SpecialTrackFillBehavior",
-			"description": "What happens when every box of a special track is filled.\n\n  - `stop`: The track stays full and can no longer be marked.\n  - `rollover`: The track is cleared and marking continues, carrying over any ticks beyond the last box.",
+			"description": "What happens when a special track is completely filled.\n\n  - `stop`: The track stays full and can no longer be marked.\n  - `rollover`: The track is cleared and marking continues, carrying over any marks beyond the end of the track.",
 			"enum": [
 				"stop",
 				"rollover"
 			]
+		},
+		"SpecialTrackProgressRule": {
+			"title": "SpecialTrackProgressRule",
+			"description": "Describes the progress track of a special track: ten boxes of four ticks each.",
+			"type": "object",
+			"required": [
+				"ticks_per_mark",
+				"experience_per_box",
+				"experience_per_box_after_rollover"
+			],
+			"properties": {
+				"ticks_per_mark": {
+					"minimum": 1,
+					"default": 1,
+					"description": "The number of ticks added to this track each time it is marked. A box holds 4 ticks.",
+					"type": "integer"
+				},
+				"experience_per_box": {
+					"minimum": 0,
+					"default": 0,
+					"description": "The experience earned for each box filled on this track.",
+					"type": "integer"
+				},
+				"experience_per_box_after_rollover": {
+					"minimum": 0,
+					"description": "The experience earned for each box filled on this track once it has rolled over. Use 0 for a track that doesn't roll over.",
+					"type": "integer"
+				}
+			}
 		},
 		"SpecialTrackRollMethod": {
 			"title": "SpecialTrackRollMethod",
@@ -10407,10 +10436,9 @@
 				"description",
 				"shared",
 				"optional",
-				"ticks_per_mark",
-				"on_fill",
-				"experience_per_box",
-				"experience_per_box_after_rollover"
+				"track_kind",
+				"progress",
+				"on_fill"
 			],
 			"properties": {
 				"label": {
@@ -10431,26 +10459,18 @@
 					"description": "Is this track an optional rule?",
 					"type": "boolean"
 				},
-				"ticks_per_mark": {
-					"minimum": 1,
-					"default": 1,
-					"description": "The number of ticks added to this track each time it is marked. A box holds 4 ticks.",
-					"type": "integer"
+				"track_kind": {
+					"default": "progress",
+					"description": "Which parts this special track has. Each kind carries its own settings in a property of the same name, so check this before reading them.",
+					"const": "progress",
+					"type": "string"
+				},
+				"progress": {
+					"$ref": "#/definitions/SpecialTrackProgressRule"
 				},
 				"on_fill": {
 					"default": "stop",
 					"$ref": "#/definitions/SpecialTrackFillBehavior"
-				},
-				"experience_per_box": {
-					"minimum": 0,
-					"default": 0,
-					"description": "The experience earned for each box filled on this track.",
-					"type": "integer"
-				},
-				"experience_per_box_after_rollover": {
-					"minimum": 0,
-					"description": "The experience earned for each box filled on this track once it has rolled over. Use 0 for a track that doesn't roll over.",
-					"type": "integer"
 				},
 				"tags": {
 					"releaseStage": "experimental",

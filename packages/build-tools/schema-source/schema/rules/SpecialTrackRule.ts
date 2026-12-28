@@ -7,14 +7,41 @@ export const SpecialTrackFillBehavior = UnionEnumFromRecord(
 	{
 		stop: 'The track stays full and can no longer be marked.',
 		rollover:
-			'The track is cleared and marking continues, carrying over any ticks beyond the last box.'
+			'The track is cleared and marking continues, carrying over any marks beyond the end of the track.'
 	},
 	{
 		$id: 'SpecialTrackFillBehavior',
-		description: 'What happens when every box of a special track is filled.'
+		description: 'What happens when a special track is completely filled.'
 	}
 )
 export type SpecialTrackFillBehavior = Static<typeof SpecialTrackFillBehavior>
+
+export const SpecialTrackProgressRule = Type.Object(
+	{
+		ticks_per_mark: Type.Integer({
+			minimum: 1,
+			default: 1,
+			description:
+				'The number of ticks added to this track each time it is marked. A box holds 4 ticks.'
+		}),
+		experience_per_box: Type.Integer({
+			minimum: 0,
+			default: 0,
+			description: 'The experience earned for each box filled on this track.'
+		}),
+		experience_per_box_after_rollover: Type.Integer({
+			minimum: 0,
+			description:
+				"The experience earned for each box filled on this track once it has rolled over. Use 0 for a track that doesn't roll over."
+		})
+	},
+	{
+		$id: 'SpecialTrackProgressRule',
+		description:
+			'Describes the progress track of a special track: ten boxes of four ticks each.'
+	}
+)
+export type SpecialTrackProgressRule = Static<typeof SpecialTrackProgressRule>
 
 export const SpecialTrackRule = Type.Object(
 	{
@@ -32,23 +59,13 @@ export const SpecialTrackRule = Type.Object(
 			default: false,
 			description: 'Is this track an optional rule?'
 		}),
-		ticks_per_mark: Type.Integer({
-			minimum: 1,
-			default: 1,
+		track_kind: Type.Literal('progress', {
+			default: 'progress',
 			description:
-				'The number of ticks added to this track each time it is marked. A box holds 4 ticks.'
+				'Which parts this special track has. Each kind carries its own settings in a property of the same name, so check this before reading them.'
 		}),
+		progress: Type.Ref(SpecialTrackProgressRule),
 		on_fill: Type.Ref(SpecialTrackFillBehavior, { default: 'stop' }),
-		experience_per_box: Type.Integer({
-			minimum: 0,
-			default: 0,
-			description: 'The experience earned for each box filled on this track.'
-		}),
-		experience_per_box_after_rollover: Type.Integer({
-			minimum: 0,
-			description:
-				"The experience earned for each box filled on this track once it has rolled over. Use 0 for a track that doesn't roll over."
-		}),
 		tags: Type.Optional(Type.Ref(Tags, { releaseStage: 'experimental' }))
 	},
 	{

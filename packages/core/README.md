@@ -135,11 +135,13 @@ package instead of knowing each ruleset in advance. Alongside `stats`,
 - `challenge_ranks` is keyed by rank. `progress_ticks` is how many ticks a
   progress track of that rank gains each time progress is marked.
 
-Each special track also says how it is marked and what happens when it fills:
-`ticks_per_mark` (default `1`), `on_fill` (`stop` or `rollover`, default
-`stop`), `experience_per_box` (default `0`) and
-`experience_per_box_after_rollover`, which has no default and is `0` for a
-track that doesn't roll over.
+Each special track also says which kind of track it is and what happens when
+it fills: `track_kind` (always `progress` today, and the default) and `on_fill`
+(`stop` or `rollover`, default `stop`). The settings of its progress track are
+under `progress`: `ticks_per_mark` (default `1`), `experience_per_box` (default
+`0`) and `experience_per_box_after_rollover`, which has no default and is `0`
+for a track that doesn't roll over. Check `track_kind` before reading
+`progress`.
 
 A ruleset must declare `position` and `momentum`; `tracks` and
 `challenge_ranks` are empty when omitted. An expansion may declare any of these

@@ -2658,16 +2658,19 @@ describe('ruleset rules schema', () => {
 				bonds: {
 					label: 'bonds',
 					description: 'Bonds with people and communities.',
-					experience_per_box_after_rollover: 0
+					progress: { experience_per_box_after_rollover: 0 }
 				}
 			}
 		})
 
 		expect(result.data.rules?.special_tracks?.bonds).toMatchObject({
-			ticks_per_mark: 1,
+			track_kind: 'progress',
 			on_fill: 'stop',
-			experience_per_box: 0,
-			experience_per_box_after_rollover: 0
+			progress: {
+				ticks_per_mark: 1,
+				experience_per_box: 0,
+				experience_per_box_after_rollover: 0
+			}
 		})
 	})
 
@@ -2676,8 +2679,10 @@ describe('ruleset rules schema', () => {
 			label: 'quests',
 			description: 'Swearing and fulfilling vows.',
 			on_fill: 'rollover',
-			experience_per_box: 2,
-			experience_per_box_after_rollover: 1
+			progress: {
+				experience_per_box: 2,
+				experience_per_box_after_rollover: 1
+			}
 		}
 		const result = await buildRuleset({
 			...baseRules,
@@ -2686,7 +2691,8 @@ describe('ruleset rules schema', () => {
 
 		expect(result.data.rules?.special_tracks?.quests_legacy).toMatchObject({
 			...quests,
-			ticks_per_mark: 1
+			track_kind: 'progress',
+			progress: { ...quests.progress, ticks_per_mark: 1 }
 		})
 	})
 
