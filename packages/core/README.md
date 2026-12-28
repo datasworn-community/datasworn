@@ -137,13 +137,14 @@ package instead of knowing each ruleset in advance. Alongside `stats`,
   orders the ranks: the fewer the ticks, the higher the rank, so two ranks of
   a ruleset can't share a value.
 
-Each special track also says which kind of track it is and what happens when
-it fills: `track_kind` (always `progress` today, and the default) and `on_fill`
-(`stop` or `rollover`, default `stop`). The settings of its progress track are
-under `progress`, which a `progress` special track must have: `ticks_per_mark`
-(default `1`), `experience_per_box` (default `0`) and
-`experience_per_box_after_rollover`, which a track that doesn't roll over
-leaves out. Check `track_kind` before reading `progress`.
+Each special track also says which kind of track it is: `track_kind` (always
+`progress` today, and the default). Each kind keeps its settings in a property
+of the same name, so a `progress` special track must have `progress`:
+`ticks_per_mark` (default `1`), `experience_per_box` (default `0`) and an
+optional `rollover`. A track with `rollover` is cleared when it fills and
+marking continues, earning `rollover.experience_per_box` for each box from then
+on. A track without it stays full. Check `track_kind` before reading
+`progress`.
 
 `position` and `momentum` are optional: a ruleset that doesn't use one leaves
 it out, and it is then absent from the built rules too. `tracks` and

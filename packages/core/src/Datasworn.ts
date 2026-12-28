@@ -4933,12 +4933,15 @@ export interface SourceInfo {
 }
 
 /**
- * What happens when a special track is completely filled.
- * 
- *   - `stop`: The track stays full and can no longer be marked.
- *   - `rollover`: The track is cleared and marking continues, carrying over any marks beyond the end of the track.
+ * Describes a progress track that rolls over: when it is completely filled it is cleared and marking continues, carrying over any marks beyond the end of the track.
  */
-export type SpecialTrackFillBehavior = "stop" | "rollover"
+export interface SpecialTrackProgressRollover {
+	/**
+	 * The experience earned for each box filled on this track once it has rolled over.
+	 * @minimum
+	 */
+	experience_per_box: number;
+}
 
 /**
  * Describes the progress track of a special track: ten boxes of four ticks each.
@@ -4957,10 +4960,9 @@ export interface SpecialTrackProgressRule {
 	 */
 	experience_per_box: number;
 	/**
-	 * The experience earned for each box filled on this track once it has rolled over. Omitted by a track that doesn't roll over.
-	 * @minimum
+	 * Present when this track rolls over. Without it, the track stays full and can no longer be marked.
 	 */
-	experience_per_box_after_rollover?: number;
+	rollover?: SpecialTrackProgressRollover;
 }
 
 /**
@@ -5004,10 +5006,6 @@ export interface SpecialTrackRule {
 	 * The settings of this special track's progress track. Required because `track_kind` is `progress`.
 	 */
 	progress: SpecialTrackProgressRule;
-	/**
-	 * @default "stop"
-	 */
-	on_fill: SpecialTrackFillBehavior;
 	/**
 	 * @experimental
 	 */

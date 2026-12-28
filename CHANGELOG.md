@@ -27,8 +27,8 @@ Schema version `0.5.0`.
 
 `rules` has four new fields: `tracks`, `position`, `momentum` and
 `challenge_ranks`. Each special track also says which kind of track it is
-(`track_kind`), what happens when it fills (`on_fill`), and how its progress
-track is marked and rewarded (`progress`).
+(`track_kind`) and how its progress track is marked, rewarded and rolled over
+(`progress`).
 
 This is breaking in two places:
 
@@ -37,7 +37,7 @@ This is breaking in two places:
   tracks.
 - **Built data and types.** `Datasworn.Rules` has the new required properties
   `tracks` and `challenge_ranks`, and `Datasworn.SpecialTrackRule` has
-  `track_kind`, `on_fill` and `progress`. Code that only reads rules is
+  `track_kind` and `progress`. Code that only reads rules is
   unaffected. Code that creates these objects by hand, such as test fixtures,
   no longer compiles until it supplies them.
 
@@ -62,10 +62,10 @@ rules:
   special_tracks:
     quests_legacy:
       # ...existing fields
-      on_fill: rollover
       progress:
         experience_per_box: 2
-        experience_per_box_after_rollover: 1
+        rollover:
+          experience_per_box: 1
 ```
 
 `position` describes how much control a character has over a situation
@@ -81,17 +81,18 @@ the higher it is. The build fails if two ranks of a ruleset have the same
 value.
 
 `tracks` and `challenge_ranks` default to `{}`, and the other special track
-fields have defaults (`track_kind: progress`, `on_fill: stop`,
-`progress.ticks_per_mark: 1`, `progress.experience_per_box: 0`), so a ruleset
-can add those when it is ready. `progress.experience_per_box_after_rollover`
-has no default: a track that doesn't roll over leaves it out.
+fields have defaults (`track_kind: progress`, `progress.ticks_per_mark: 1`,
+`progress.experience_per_box: 0`), so a ruleset can add those when it is ready.
+`progress.rollover` is optional: a track that has it is cleared when it fills
+and earns `rollover.experience_per_box` for each box from then on, and a track
+without it stays full.
 
 `track_kind` is always `progress` today. Read a special track's `progress`
 settings only after checking it, so that code keeps working if other kinds of
 special track are added.
 
 For hand-built `Rules` objects, add `tracks: {}` and `challenge_ranks: {}`,
-and add `track_kind`, `on_fill` and `progress` to each special track.
+and add `track_kind` and `progress` to each special track.
 
 #### Content packages must be rebuilt for the 0.5 schema line
 

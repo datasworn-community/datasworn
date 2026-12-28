@@ -10375,13 +10375,20 @@
 				}
 			}
 		},
-		"SpecialTrackFillBehavior": {
-			"title": "SpecialTrackFillBehavior",
-			"description": "What happens when a special track is completely filled.\n\n  - `stop`: The track stays full and can no longer be marked.\n  - `rollover`: The track is cleared and marking continues, carrying over any marks beyond the end of the track.",
-			"enum": [
-				"stop",
-				"rollover"
-			]
+		"SpecialTrackProgressRollover": {
+			"title": "SpecialTrackProgressRollover",
+			"description": "Describes a progress track that rolls over: when it is completely filled it is cleared and marking continues, carrying over any marks beyond the end of the track.",
+			"type": "object",
+			"required": [
+				"experience_per_box"
+			],
+			"properties": {
+				"experience_per_box": {
+					"minimum": 0,
+					"description": "The experience earned for each box filled on this track once it has rolled over.",
+					"type": "integer"
+				}
+			}
 		},
 		"SpecialTrackProgressRule": {
 			"title": "SpecialTrackProgressRule",
@@ -10404,10 +10411,9 @@
 					"description": "The experience earned for each box filled on this track.",
 					"type": "integer"
 				},
-				"experience_per_box_after_rollover": {
-					"minimum": 0,
-					"description": "The experience earned for each box filled on this track once it has rolled over. Omitted by a track that doesn't roll over.",
-					"type": "integer"
+				"rollover": {
+					"description": "Present when this track rolls over. Without it, the track stays full and can no longer be marked.",
+					"$ref": "#/definitions/SpecialTrackProgressRollover"
 				}
 			}
 		},
@@ -10434,8 +10440,7 @@
 				"shared",
 				"optional",
 				"track_kind",
-				"progress",
-				"on_fill"
+				"progress"
 			],
 			"properties": {
 				"label": {
@@ -10465,10 +10470,6 @@
 				"progress": {
 					"description": "The settings of this special track's progress track. Required because `track_kind` is `progress`.",
 					"$ref": "#/definitions/SpecialTrackProgressRule"
-				},
-				"on_fill": {
-					"default": "stop",
-					"$ref": "#/definitions/SpecialTrackFillBehavior"
 				},
 				"tags": {
 					"releaseStage": "experimental",
@@ -10889,7 +10890,6 @@
 										"#/definitions/RulesPackageId",
 										"#/definitions/RuleType",
 										"#/definitions/SemanticVersion",
-										"#/definitions/SpecialTrackFillBehavior",
 										"#/definitions/SpecialTrackRollMethod",
 										"#/definitions/SvgImageUrl",
 										"#/definitions/TrackKind",

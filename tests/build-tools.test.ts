@@ -2667,7 +2667,7 @@ describe('ruleset rules schema', () => {
 		expect(result.data.rules).not.toHaveProperty('momentum')
 	})
 
-	test('fills the marking and fill behavior a special track omits', async () => {
+	test('fills the marking settings a special track omits', async () => {
 		const result = await buildRuleset({
 			...baseRules,
 			special_tracks: {
@@ -2682,22 +2682,18 @@ describe('ruleset rules schema', () => {
 
 		expect(bonds).toMatchObject({
 			track_kind: 'progress',
-			on_fill: 'stop',
 			progress: { ticks_per_mark: 1, experience_per_box: 0 }
 		})
-		expect(bonds?.progress).not.toHaveProperty(
-			'experience_per_box_after_rollover'
-		)
+		expect(bonds?.progress).not.toHaveProperty('rollover')
 	})
 
 	test('keeps a special track that rolls over and earns experience', async () => {
 		const quests = {
 			label: 'quests',
 			description: 'Swearing and fulfilling vows.',
-			on_fill: 'rollover',
 			progress: {
 				experience_per_box: 2,
-				experience_per_box_after_rollover: 1
+				rollover: { experience_per_box: 1 }
 			}
 		}
 		const result = await buildRuleset({

@@ -1,20 +1,24 @@
 import { type Static, Type } from '@sinclair/typebox'
 import { Label, MarkdownString } from '../common/Text.js'
-import { UnionEnumFromRecord } from '../utils/UnionEnumFromRecord.js'
 import { Tags } from './TagRule.js'
 
-export const SpecialTrackFillBehavior = UnionEnumFromRecord(
+export const SpecialTrackProgressRollover = Type.Object(
 	{
-		stop: 'The track stays full and can no longer be marked.',
-		rollover:
-			'The track is cleared and marking continues, carrying over any marks beyond the end of the track.'
+		experience_per_box: Type.Integer({
+			minimum: 0,
+			description:
+				'The experience earned for each box filled on this track once it has rolled over.'
+		})
 	},
 	{
-		$id: 'SpecialTrackFillBehavior',
-		description: 'What happens when a special track is completely filled.'
+		$id: 'SpecialTrackProgressRollover',
+		description:
+			'Describes a progress track that rolls over: when it is completely filled it is cleared and marking continues, carrying over any marks beyond the end of the track.'
 	}
 )
-export type SpecialTrackFillBehavior = Static<typeof SpecialTrackFillBehavior>
+export type SpecialTrackProgressRollover = Static<
+	typeof SpecialTrackProgressRollover
+>
 
 export const SpecialTrackProgressRule = Type.Object(
 	{
@@ -29,11 +33,10 @@ export const SpecialTrackProgressRule = Type.Object(
 			default: 0,
 			description: 'The experience earned for each box filled on this track.'
 		}),
-		experience_per_box_after_rollover: Type.Optional(
-			Type.Integer({
-				minimum: 0,
+		rollover: Type.Optional(
+			Type.Ref(SpecialTrackProgressRollover, {
 				description:
-					"The experience earned for each box filled on this track once it has rolled over. Omitted by a track that doesn't roll over."
+					'Present when this track rolls over. Without it, the track stays full and can no longer be marked.'
 			})
 		)
 	},
@@ -70,7 +73,6 @@ export const SpecialTrackRule = Type.Object(
 			description:
 				'The settings of this special track\'s progress track. Required because `track_kind` is `progress`.'
 		}),
-		on_fill: Type.Ref(SpecialTrackFillBehavior, { default: 'stop' }),
 		tags: Type.Optional(Type.Ref(Tags, { releaseStage: 'experimental' }))
 	},
 	{
