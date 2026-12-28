@@ -46,9 +46,9 @@ This is breaking in two places:
 Add `progress` to each special track. `position` and `momentum` are optional:
 a ruleset that doesn't use one leaves it out, and it is then absent from the
 built rules as well, so check for it before reading. `momentum` may be empty,
-which gives the standard Ironsworn values (minimum -6, maximum 10, reset 2,
-starting value 2, and a penalty of 1 per impact to the maximum and to the
-reset):
+which gives the label `momentum` and the standard Ironsworn values (minimum -6,
+maximum 10, reset 2, starting value 2, and a penalty of 1 per impact to the
+maximum and to the reset). A ruleset that calls it something else sets `label`:
 
 ```yaml
 rules:
