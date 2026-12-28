@@ -2273,7 +2273,13 @@ export interface EmbeddedProgressRollMove {
 	type: "move";
 	roll_type: "progress_roll";
 	/**
+	 * The type of track that this move rolls on, as a key of the ruleset's `rules.tracks`.
+	 */
+	track_type?: TrackType;
+	/**
 	 * Describes the common features of progress tracks associated with this move.
+	 * @remarks Deprecated in favor of `track_type`, which points at the ruleset's `rules.tracks`.
+	 * @deprecated
 	 */
 	tracks: ProgressTrackTypeInfo;
 }
@@ -2955,7 +2961,7 @@ export interface MoveOutcomes {
 }
 
 /**
- * A progress move that rolls on a standard progress track type (whose features are defined by this move object). For progress rolls that use special tracks, see MoveSpecialTrack.
+ * A progress move that rolls on a standard progress track type, named by `track_type` and described by the ruleset's `rules.tracks`. For progress rolls that use special tracks, see MoveSpecialTrack.
  */
 export interface MoveProgressRoll {
 	/**
@@ -3011,7 +3017,13 @@ export interface MoveProgressRoll {
 	type: "move";
 	roll_type: "progress_roll";
 	/**
+	 * The type of track that this move rolls on, as a key of the ruleset's `rules.tracks`.
+	 */
+	track_type?: TrackType;
+	/**
 	 * Describes the common features of progress tracks associated with this move.
+	 * @remarks Deprecated in favor of `track_type`, which points at the ruleset's `rules.tracks`.
+	 * @deprecated
 	 */
 	tracks: ProgressTrackTypeInfo;
 }
@@ -4394,6 +4406,8 @@ export interface ProgressRollOption {
 
 /**
  * Describes the features of a type of progress track.
+ * @remarks Deprecated in favor of the ruleset's `rules.tracks`, which a progress move points at with `track_type`.
+ * @deprecated
  */
 export interface ProgressTrackTypeInfo {
 	/**
@@ -5226,6 +5240,15 @@ export interface TrackRuleProgress {
 	label: Label;
 	track_kind: "progress";
 }
+
+/**
+ * A type of track specified by the ruleset: a key of the ruleset's `rules.tracks`.
+ * @example "vow"
+ * @example "journey"
+ * @example "combat"
+ * @example "scene_challenge"
+ */
+export type TrackType = DictKey
 
 /**
  * Describes trigger conditions for a move that makes an action roll.

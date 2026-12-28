@@ -3017,3 +3017,69 @@ describe('challenge_rank references', () => {
 		)
 	})
 })
+
+describe('progress move track_type', () => {
+	const moves = (move: Record<string, unknown>) => ({
+		quest: {
+			type: 'move_category',
+			name: 'Quest Moves',
+			_source: sourceInfo,
+			contents: {
+				fulfill_your_vow: {
+					type: 'move',
+					roll_type: 'progress_roll',
+					name: 'Fulfill Your Vow',
+					_source: sourceInfo,
+					trigger: {
+						text: 'When you achieve what you believe to be the fulfillment of your vow...',
+						conditions: [
+							{
+								method: 'progress_roll',
+								roll_options: [{ using: 'progress_track' }]
+							}
+						]
+					},
+					text: 'Roll the challenge dice and compare to your progress.',
+					outcomes: {
+						strong_hit: { text: 'Your vow is fulfilled.' },
+						weak_hit: { text: 'There is more to be done.' },
+						miss: { text: 'Your vow is undone.' }
+					},
+					tracks: { category: 'Vow' },
+					...move
+				}
+			}
+		}
+	})
+
+	async function buildMove(move: Record<string, unknown>) {
+		const workDir = await mkdtemp(path.join(tmpdir(), 'datasworn-build-'))
+		const sourceDir = path.join(workDir, 'source')
+		await writeMinimalRuleset(sourceDir, 'fixture', { moves: moves(move) })
+
+		const result = await buildRulesPackage({
+			id: 'fixture',
+			type: 'ruleset',
+			source: sourceDir,
+			outDir: path.join(workDir, 'out')
+		})
+		return result.data.moves.quest?.contents.fulfill_your_vow
+	}
+
+	test('keeps the track type a progress move names', async () => {
+		expect(await buildMove({ track_type: 'vow' })).toMatchObject({
+			track_type: 'vow',
+			tracks: { category: 'Vow' }
+		})
+	})
+
+	test('builds a progress move that names no track type', async () => {
+		expect(await buildMove({})).not.toHaveProperty('track_type')
+	})
+
+	test('rejects a track type that is not a dictionary key', async () => {
+		await expect(buildMove({ track_type: 'Iron Vow' })).rejects.toThrow(
+			'source validation failed'
+		)
+	})
+})
