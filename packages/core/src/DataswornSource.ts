@@ -5145,24 +5145,7 @@ export interface TrackClockRule {
 }
 
 /**
- * Describes the progress track of a type of track: ten boxes of four ticks each, marked according to a challenge rank chosen when the track is created.
- */
-export interface TrackProgressRule {
-	/**
-	 * Can a progress roll be made against tracks of this type?
-	 * @default false
-	 */
-	rollable?: boolean;
-	/**
-	 * The moves that are made to complete a track of this type, usually with a progress roll.
-	 * @example [ "move:starforged/quest/fulfill_your_vow" ]
-	 * @default []
-	 */
-	completion_moves?: AnyMoveId[];
-}
-
-/**
- * Describes a type of track that players create during play, like a vow, a journey, a clock, or a scene challenge (Starforged). Its `track_kind` says which parts it has, and each part carries its own settings. For tracks that belong to a player character for their whole life, see SpecialTrackRule.
+ * Describes a type of track that players create during play, like a vow, a journey, a clock, or a scene challenge (Starforged). Its `track_kind` says which parts it has: a progress track, a clock, or both. A clock carries its settings in `clock`. The moves that roll on a type of track name it with their `track_type`. For tracks that belong to a player character for their whole life, see SpecialTrackRule.
  * @remarks Deserialize as a discriminated union/polymorphic object type, using the `track_kind` property as a discriminator.
  */
 export type TrackRule = TrackRuleProgress | TrackRuleClock | TrackRuleHybrid
@@ -5194,12 +5177,11 @@ export interface TrackRuleHybrid {
 	 */
 	label: Label;
 	track_kind: "hybrid";
-	progress: TrackProgressRule;
 	clock: TrackClockRule;
 }
 
 /**
- * A type of track that is a progress track, like a vow or a journey.
+ * A type of track that is a progress track, like a vow or a journey: ten boxes of four ticks each, marked according to a challenge rank chosen when the track is created.
  */
 export interface TrackRuleProgress {
 	/**
@@ -5210,7 +5192,6 @@ export interface TrackRuleProgress {
 	 */
 	label: Label;
 	track_kind: "progress";
-	progress: TrackProgressRule;
 }
 
 /**

@@ -2476,31 +2476,11 @@ describe('ruleset rules schema', () => {
 		expect(result.data.rules?.challenge_ranks).toEqual({})
 	})
 
-	test('fills the progress settings a track type omits', async () => {
-		const result = await buildRuleset({
-			...baseRules,
-			tracks: {
-				vow: {
-					label: 'vow',
-					track_kind: 'progress',
-					progress: { rollable: true }
-				},
-				tally: { label: 'tally', track_kind: 'progress', progress: {} }
-			}
-		})
+	test('keeps a progress track type', async () => {
+		const vow = { label: 'vow', track_kind: 'progress' as const }
+		const result = await buildRuleset({ ...baseRules, tracks: { vow } })
 
-		expect(result.data.rules?.tracks).toEqual({
-			vow: {
-				label: 'vow',
-				track_kind: 'progress',
-				progress: { rollable: true, completion_moves: [] }
-			},
-			tally: {
-				label: 'tally',
-				track_kind: 'progress',
-				progress: { rollable: false, completion_moves: [] }
-			}
-		})
+		expect(result.data.rules?.tracks).toEqual({ vow })
 	})
 
 	test('keeps the segment options of a clock', async () => {
@@ -2514,41 +2494,25 @@ describe('ruleset rules schema', () => {
 		expect(result.data.rules?.tracks).toEqual({ clock })
 	})
 
-	test('gives a hybrid track type both progress and clock settings', async () => {
+	test('keeps the clock settings of a hybrid track type', async () => {
+		const scene_challenge = {
+			label: 'scene challenge',
+			track_kind: 'hybrid' as const,
+			clock: { segment_options: [4] }
+		}
 		const result = await buildRuleset({
 			...baseRules,
-			tracks: {
-				scene_challenge: {
-					label: 'scene challenge',
-					track_kind: 'hybrid',
-					progress: { rollable: true },
-					clock: { segment_options: [4] }
-				}
-			}
+			tracks: { scene_challenge }
 		})
 
-		expect(result.data.rules?.tracks?.scene_challenge).toEqual({
-			label: 'scene challenge',
-			track_kind: 'hybrid',
-			progress: { rollable: true, completion_moves: [] },
-			clock: { segment_options: [4] }
-		})
+		expect(result.data.rules?.tracks).toEqual({ scene_challenge })
 	})
 
 	test('rejects a track kind other than progress, clock or hybrid', async () => {
 		await expect(
 			buildRuleset({
 				...baseRules,
-				tracks: { vow: { label: 'vow', track_kind: 'legacy', progress: {} } }
-			})
-		).rejects.toThrow('source validation failed')
-	})
-
-	test('rejects a progress track type without progress settings', async () => {
-		await expect(
-			buildRuleset({
-				...baseRules,
-				tracks: { vow: { label: 'vow', track_kind: 'progress' } }
+				tracks: { vow: { label: 'vow', track_kind: 'legacy' } }
 			})
 		).rejects.toThrow('source validation failed')
 	})
@@ -2561,23 +2525,6 @@ describe('ruleset rules schema', () => {
 					vow: {
 						label: 'vow',
 						track_kind: 'progress',
-						progress: {},
-						clock: { segment_options: [4] }
-					}
-				}
-			})
-		).rejects.toThrow('source validation failed')
-	})
-
-	test('rejects progress settings on a clock', async () => {
-		await expect(
-			buildRuleset({
-				...baseRules,
-				tracks: {
-					clock: {
-						label: 'clock',
-						track_kind: 'clock',
-						progress: {},
 						clock: { segment_options: [4] }
 					}
 				}
@@ -2607,8 +2554,7 @@ describe('ruleset rules schema', () => {
 				tracks: {
 					scene_challenge: {
 						label: 'scene challenge',
-						track_kind: 'hybrid',
-						progress: {}
+						track_kind: 'hybrid'
 					}
 				}
 			})
@@ -2829,7 +2775,6 @@ describe('ruleset rules schema', () => {
 					scene_challenge: {
 						label: 'scene challenge',
 						track_kind: 'hybrid',
-						progress: { rollable: true },
 						clock: { segment_options: [4] }
 					}
 				}
@@ -2847,7 +2792,6 @@ describe('ruleset rules schema', () => {
 			scene_challenge: {
 				label: 'scene challenge',
 				track_kind: 'hybrid',
-				progress: { rollable: true, completion_moves: [] },
 				clock: { segment_options: [4] }
 			}
 		})

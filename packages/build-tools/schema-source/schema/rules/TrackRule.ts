@@ -2,27 +2,6 @@ import { type Static, Type } from '@sinclair/typebox'
 import { Label } from '../common/Text.js'
 import { DiscriminatedUnion } from '../utils/DiscriminatedUnion.js'
 
-export const TrackProgressRule = Type.Object(
-	{
-		rollable: Type.Boolean({
-			default: false,
-			description: 'Can a progress roll be made against tracks of this type?'
-		}),
-		completion_moves: Type.Array(Type.Ref('AnyMoveId'), {
-			default: [],
-			examples: [['move:starforged/quest/fulfill_your_vow']],
-			description:
-				'The moves that are made to complete a track of this type, usually with a progress roll.'
-		})
-	},
-	{
-		$id: 'TrackProgressRule',
-		description:
-			'Describes the progress track of a type of track: ten boxes of four ticks each, marked according to a challenge rank chosen when the track is created.'
-	}
-)
-export type TrackProgressRule = Static<typeof TrackProgressRule>
-
 export const TrackClockRule = Type.Object(
 	{
 		segment_options: Type.Array(Type.Integer({ minimum: 1 }), {
@@ -48,13 +27,12 @@ const label = Type.Ref(Label, {
 export const TrackRuleProgress = Type.Object(
 	{
 		label,
-		track_kind: Type.Literal('progress'),
-		progress: Type.Ref(TrackProgressRule)
+		track_kind: Type.Literal('progress')
 	},
 	{
 		$id: 'TrackRuleProgress',
 		description:
-			'A type of track that is a progress track, like a vow or a journey.'
+			'A type of track that is a progress track, like a vow or a journey: ten boxes of four ticks each, marked according to a challenge rank chosen when the track is created.'
 	}
 )
 export type TrackRuleProgress = Static<typeof TrackRuleProgress>
@@ -76,7 +54,6 @@ export const TrackRuleHybrid = Type.Object(
 	{
 		label,
 		track_kind: Type.Literal('hybrid'),
-		progress: Type.Ref(TrackProgressRule),
 		clock: Type.Ref(TrackClockRule)
 	},
 	{
@@ -97,7 +74,7 @@ export const TrackRule = DiscriminatedUnion(
 	{
 		$id: 'TrackRule',
 		description:
-			'Describes a type of track that players create during play, like a vow, a journey, a clock, or a scene challenge (Starforged). Its `track_kind` says which parts it has, and each part carries its own settings. For tracks that belong to a player character for their whole life, see SpecialTrackRule.'
+			'Describes a type of track that players create during play, like a vow, a journey, a clock, or a scene challenge (Starforged). Its `track_kind` says which parts it has: a progress track, a clock, or both. A clock carries its settings in `clock`. The moves that roll on a type of track name it with their `track_type`. For tracks that belong to a player character for their whole life, see SpecialTrackRule.'
 	}
 )
 export type TrackRule = Static<typeof TrackRule>

@@ -11162,35 +11162,9 @@
 			},
 			"additionalProperties": false
 		},
-		"TrackProgressRule": {
-			"title": "TrackProgressRule",
-			"description": "Describes the progress track of a type of track: ten boxes of four ticks each, marked according to a challenge rank chosen when the track is created.",
-			"type": "object",
-			"properties": {
-				"rollable": {
-					"default": false,
-					"description": "Can a progress roll be made against tracks of this type?",
-					"type": "boolean"
-				},
-				"completion_moves": {
-					"default": [],
-					"examples": [
-						[
-							"move:starforged/quest/fulfill_your_vow"
-						]
-					],
-					"description": "The moves that are made to complete a track of this type, usually with a progress roll.",
-					"type": "array",
-					"items": {
-						"$ref": "#/definitions/AnyMoveId"
-					}
-				}
-			},
-			"additionalProperties": false
-		},
 		"TrackRule": {
 			"title": "TrackRule",
-			"description": "Describes a type of track that players create during play, like a vow, a journey, a clock, or a scene challenge (Starforged). Its `track_kind` says which parts it has, and each part carries its own settings. For tracks that belong to a player character for their whole life, see SpecialTrackRule.",
+			"description": "Describes a type of track that players create during play, like a vow, a journey, a clock, or a scene challenge (Starforged). Its `track_kind` says which parts it has: a progress track, a clock, or both. A clock carries its settings in `clock`. The moves that roll on a type of track name it with their `track_type`. For tracks that belong to a player character for their whole life, see SpecialTrackRule.",
 			"properties": {
 				"track_kind": {
 					"enum": [
@@ -11284,7 +11258,6 @@
 			"required": [
 				"label",
 				"track_kind",
-				"progress",
 				"clock"
 			],
 			"properties": {
@@ -11301,9 +11274,6 @@
 					"const": "hybrid",
 					"type": "string"
 				},
-				"progress": {
-					"$ref": "#/definitions/TrackProgressRule"
-				},
 				"clock": {
 					"$ref": "#/definitions/TrackClockRule"
 				}
@@ -11312,12 +11282,11 @@
 		},
 		"TrackRuleProgress": {
 			"title": "TrackRuleProgress",
-			"description": "A type of track that is a progress track, like a vow or a journey.",
+			"description": "A type of track that is a progress track, like a vow or a journey: ten boxes of four ticks each, marked according to a challenge rank chosen when the track is created.",
 			"type": "object",
 			"required": [
 				"label",
-				"track_kind",
-				"progress"
+				"track_kind"
 			],
 			"properties": {
 				"label": {
@@ -11332,9 +11301,6 @@
 				"track_kind": {
 					"const": "progress",
 					"type": "string"
-				},
-				"progress": {
-					"$ref": "#/definitions/TrackProgressRule"
 				}
 			},
 			"additionalProperties": false

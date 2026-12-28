@@ -116,9 +116,9 @@ ID map is empty.
 #### Track types in rules ([#64](https://github.com/datasworn-community/datasworn/pull/64))
 
 `rules.tracks` lists a ruleset's track types. Each has a `label` and a
-`track_kind` of `progress`, `clock` or `hybrid`, which decides its settings:
-`progress` (`rollable`, `completion_moves`) for progress and hybrid tracks, and
-`clock` (`segment_options`) for clock and hybrid tracks.
+`track_kind` of `progress`, `clock` or `hybrid` (a progress track paired with a
+clock). Clock and hybrid types also have `clock`, whose `segment_options` lists
+the segment counts a clock may have.
 
 ```yaml
 rules:
@@ -126,9 +126,6 @@ rules:
     vow:
       label: vow
       track_kind: progress
-      progress:
-        rollable: true
-        completion_moves: [move:classic/quest/fulfill_your_vow]
     clock:
       label: clock
       track_kind: clock
