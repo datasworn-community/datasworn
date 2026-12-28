@@ -10392,19 +10392,12 @@
 		},
 		"SpecialTrackProgressRule": {
 			"title": "SpecialTrackProgressRule",
-			"description": "Describes the progress track of a special track: ten boxes of four ticks each.",
+			"description": "Describes the progress track of a special track: ten boxes of four ticks each. How much is marked at a time is set by whatever prompts the mark, such as a move.",
 			"type": "object",
 			"required": [
-				"ticks_per_mark",
 				"experience_per_box"
 			],
 			"properties": {
-				"ticks_per_mark": {
-					"minimum": 1,
-					"default": 1,
-					"description": "The number of ticks added to this track each time it is marked. A box holds 4 ticks.",
-					"type": "integer"
-				},
 				"experience_per_box": {
 					"minimum": 0,
 					"default": 0,

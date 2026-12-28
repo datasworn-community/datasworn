@@ -22,12 +22,6 @@ export type SpecialTrackProgressRollover = Static<
 
 export const SpecialTrackProgressRule = Type.Object(
 	{
-		ticks_per_mark: Type.Integer({
-			minimum: 1,
-			default: 1,
-			description:
-				'The number of ticks added to this track each time it is marked. A box holds 4 ticks.'
-		}),
 		experience_per_box: Type.Integer({
 			minimum: 0,
 			default: 0,
@@ -43,7 +37,7 @@ export const SpecialTrackProgressRule = Type.Object(
 	{
 		$id: 'SpecialTrackProgressRule',
 		description:
-			'Describes the progress track of a special track: ten boxes of four ticks each.'
+			'Describes the progress track of a special track: ten boxes of four ticks each. How much is marked at a time is set by whatever prompts the mark, such as a move.'
 	}
 )
 export type SpecialTrackProgressRule = Static<typeof SpecialTrackProgressRule>

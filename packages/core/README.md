@@ -140,10 +140,10 @@ package instead of knowing each ruleset in advance. Alongside `stats`,
 Each special track also says which kind of track it is: `track_kind` (always
 `progress` today, and the default). Each kind keeps its settings in a property
 of the same name, so a `progress` special track must have `progress`:
-`ticks_per_mark` (default `1`), `experience_per_box` (default `0`) and an
-optional `rollover`. A track with `rollover` is cleared when it fills and
+`experience_per_box` (default `0`) and an optional `rollover`. A track with `rollover` is cleared when it fills and
 marking continues, earning `rollover.experience_per_box` for each box from then
-on. A track without it stays full. Check `track_kind` before reading
+on. A track without it stays full. The track doesn't say how much a mark is
+worth: that comes from the move or other rule that prompts it. Check `track_kind` before reading
 `progress`.
 
 `position` and `momentum` are optional: a ruleset that doesn't use one leaves

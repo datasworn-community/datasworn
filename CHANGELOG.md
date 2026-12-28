@@ -27,7 +27,7 @@ Schema version `0.5.0`.
 
 `rules` has four new fields: `tracks`, `position`, `momentum` and
 `challenge_ranks`. Each special track also says which kind of track it is
-(`track_kind`) and how its progress track is marked, rewarded and rolled over
+(`track_kind`) and what its progress track pays and whether it rolls over
 (`progress`).
 
 This is breaking in two places:
@@ -81,7 +81,7 @@ the higher it is. The build fails if two ranks of a ruleset have the same
 value.
 
 `tracks` and `challenge_ranks` default to `{}`, and the other special track
-fields have defaults (`track_kind: progress`, `progress.ticks_per_mark: 1`,
+fields have defaults (`track_kind: progress`,
 `progress.experience_per_box: 0`), so a ruleset can add those when it is ready.
 `progress.rollover` is optional: a track that has it is cleared when it fills
 and earns `rollover.experience_per_box` for each box from then on, and a track

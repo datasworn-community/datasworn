@@ -4958,15 +4958,9 @@ export interface SpecialTrackProgressRollover {
 }
 
 /**
- * Describes the progress track of a special track: ten boxes of four ticks each.
+ * Describes the progress track of a special track: ten boxes of four ticks each. How much is marked at a time is set by whatever prompts the mark, such as a move.
  */
 export interface SpecialTrackProgressRule {
-	/**
-	 * The number of ticks added to this track each time it is marked. A box holds 4 ticks.
-	 * @default 1
-	 * @minimum 1
-	 */
-	ticks_per_mark?: number;
 	/**
 	 * The experience earned for each box filled on this track.
 	 * @default 0
