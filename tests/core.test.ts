@@ -55,6 +55,24 @@ describe('@datasworn-community/core', () => {
 				condition_meters: {},
 				impacts: {},
 				special_tracks: {},
+				tracks: {},
+				position: {
+					label: 'position',
+					states: {
+						reactive: { label: 'In a Bad Spot' },
+						proactive: { label: 'In Control' }
+					},
+					order: ['reactive', 'proactive']
+				},
+				momentum: {
+					min: -6,
+					max: 10,
+					default_reset: 2,
+					starting_value: 2,
+					impact_max_penalty: 1,
+					impact_reset_penalty: 1
+				},
+				challenge_ranks: {},
 				tags: {}
 			}
 		} satisfies Datasworn.Ruleset

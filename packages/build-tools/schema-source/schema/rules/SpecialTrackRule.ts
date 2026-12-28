@@ -2,6 +2,46 @@ import { type Static, Type } from '@sinclair/typebox'
 import { Label, MarkdownString } from '../common/Text.js'
 import { Tags } from './TagRule.js'
 
+export const SpecialTrackProgressRollover = Type.Object(
+	{
+		experience_per_box: Type.Integer({
+			minimum: 0,
+			description:
+				'The experience earned for each box filled on this track once it has rolled over.'
+		})
+	},
+	{
+		$id: 'SpecialTrackProgressRollover',
+		description:
+			'Describes a progress track that rolls over: when it is completely filled it is cleared and marking continues, carrying over any marks beyond the end of the track.'
+	}
+)
+export type SpecialTrackProgressRollover = Static<
+	typeof SpecialTrackProgressRollover
+>
+
+export const SpecialTrackProgressRule = Type.Object(
+	{
+		experience_per_box: Type.Integer({
+			minimum: 0,
+			default: 0,
+			description: 'The experience earned for each box filled on this track.'
+		}),
+		rollover: Type.Optional(
+			Type.Ref(SpecialTrackProgressRollover, {
+				description:
+					'Present when this track rolls over. Without it, the track stays full and can no longer be marked.'
+			})
+		)
+	},
+	{
+		$id: 'SpecialTrackProgressRule',
+		description:
+			'Describes the progress track of a special track: ten boxes of four ticks each. How much is marked at a time is set by whatever prompts the mark, such as a move.'
+	}
+)
+export type SpecialTrackProgressRule = Static<typeof SpecialTrackProgressRule>
+
 export const SpecialTrackRule = Type.Object(
 	{
 		label: Type.Ref(Label, {
@@ -17,6 +57,15 @@ export const SpecialTrackRule = Type.Object(
 		optional: Type.Boolean({
 			default: false,
 			description: 'Is this track an optional rule?'
+		}),
+		track_kind: Type.Literal('progress', {
+			default: 'progress',
+			description:
+				'Which parts this special track has. Each kind carries its own settings in a property of the same name, so check this before reading them.'
+		}),
+		progress: Type.Ref(SpecialTrackProgressRule, {
+			description:
+				'The settings of this special track\'s progress track. Required because `track_kind` is `progress`.'
 		}),
 		tags: Type.Optional(Type.Ref(Tags, { releaseStage: 'experimental' }))
 	},

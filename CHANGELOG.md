@@ -23,53 +23,76 @@ Schema version `0.5.0`.
 
 ### Breaking changes
 
-#### Rulesets describe initiative, momentum and special track behavior ([#64](https://github.com/datasworn-community/datasworn/pull/64))
+#### Rulesets describe position, momentum and special track behavior ([#64](https://github.com/datasworn-community/datasworn/pull/64))
 
-`rules` has four new fields: `tracks`, `initiative`, `momentum` and
-`challenge_ranks`. Each special track also says how it is marked and what
-happens when it fills, with `ticks_per_mark`, `on_fill`, `experience_per_box`
-and `experience_per_box_after_rollover`.
+`rules` has four new fields: `tracks`, `position`, `momentum` and
+`challenge_ranks`. Each special track also says which kind of track it is
+(`track_kind`) and what its progress track pays and whether it rolls over
+(`progress`).
 
 This is breaking in two places:
 
-- **Ruleset source data.** A ruleset must write `rules.initiative`,
-  `rules.momentum`, and `experience_per_box_after_rollover` on each of its
-  special tracks. Expansions need none of them.
-- **Built data and types.** In a built ruleset all of the new fields are
-  present, so `Datasworn.Rules` and `Datasworn.SpecialTrackRule` have new
-  required properties. Code that only reads rules is unaffected. Code that
-  creates these objects by hand, such as test fixtures, no longer compiles
-  until it supplies them.
+- **Source data.** Each special track must have a `progress` block, which may
+  be empty. This applies to rulesets and to expansions that declare special
+  tracks.
+- **Built data and types.** `Datasworn.Rules` has the new required properties
+  `tracks` and `challenge_ranks`, and `Datasworn.SpecialTrackRule` has
+  `track_kind` and `progress`. Code that only reads rules is
+  unaffected. Code that creates these objects by hand, such as test fixtures,
+  no longer compiles until it supplies them.
 
 **Migration**
 
-Add the required fields to each ruleset's rules. `momentum` may be empty, which
-gives the standard Ironsworn values (minimum -6, maximum 10, reset 2, starting
-value 2, and a penalty of 1 per impact to the maximum and to the reset):
+Add `progress` to each special track. `position` and `momentum` are optional:
+a ruleset that doesn't use one leaves it out, and it is then absent from the
+built rules as well, so check for it before reading. `momentum` may be empty,
+which gives the standard Ironsworn values (minimum -6, maximum 10, reset 2,
+starting value 2, and a penalty of 1 per impact to the maximum and to the
+reset):
 
 ```yaml
 rules:
-  initiative:
+  position:
     label: initiative
     states:
-      has_initiative: { label: Has Initiative }
-      no_initiative: { label: No Initiative }
-      out_of_combat: { label: Out of Combat }
+      reactive: { label: Your foe has initiative }
+      proactive: { label: You have initiative }
+    order: [reactive, proactive]
   momentum: {}
   special_tracks:
     quests_legacy:
       # ...existing fields
-      on_fill: rollover
-      experience_per_box: 2
-      experience_per_box_after_rollover: 1
+      progress:
+        experience_per_box: 2
+        rollover:
+          experience_per_box: 1
 ```
 
-`tracks` and `challenge_ranks` default to `{}`, and the other special track
-fields have defaults (`ticks_per_mark: 1`, `on_fill: stop`,
-`experience_per_box: 0`), so a ruleset can add those when it is ready.
+`position` describes how much control a character has over a situation
+(initiative in classic Ironsworn, position in Starforged). `order` lists every
+state key from least to most favorable. Add `starting_state` if a character
+always has a position. Any state keys are valid; using `reactive`, `proactive`
+and, where there is one, `neutral` lets the states of different rulesets line
+up. The build fails if `order` doesn't name each state exactly once, or if
+`starting_state` isn't one of them.
 
-For hand-built `Rules` objects, add `tracks: {}`, `challenge_ranks: {}`,
-`initiative` and `momentum`, and add the four new fields to each special track.
+Challenge ranks are ordered by `progress_ticks`: the fewer ticks a rank marks,
+the higher it is. The build fails if two ranks of a ruleset have the same
+value.
+
+`tracks` and `challenge_ranks` default to `{}`, and the other special track
+fields have defaults (`track_kind: progress`,
+`progress.experience_per_box: 0`), so a ruleset can add those when it is ready.
+`progress.rollover` is optional: a track that has it is cleared when it fills
+and earns `rollover.experience_per_box` for each box from then on, and a track
+without it stays full.
+
+`track_kind` is always `progress` today. Read a special track's `progress`
+settings only after checking it, so that code keeps working if other kinds of
+special track are added.
+
+For hand-built `Rules` objects, add `tracks: {}` and `challenge_ranks: {}`,
+and add `track_kind` and `progress` to each special track.
 
 #### Content packages must be rebuilt for the 0.5 schema line
 
@@ -90,12 +113,12 @@ ID map is empty.
 
 ### Non-breaking changes
 
-#### Track types in rules ([#64](https://github.com/datasworn-community/datasworn/pull/64), [#66](https://github.com/datasworn-community/datasworn/pull/66))
+#### Track types in rules ([#64](https://github.com/datasworn-community/datasworn/pull/64))
 
 `rules.tracks` lists a ruleset's track types. Each has a `label` and a
-`track_kind` of `progress`, `clock` or `hybrid`, which decides its settings:
-`progress` (`rollable`, `completion_moves`) for progress and hybrid tracks, and
-`clock` (`segment_options`) for clock and hybrid tracks.
+`track_kind` of `progress`, `clock` or `hybrid` (a progress track paired with a
+clock). Clock and hybrid types also have `clock`, whose `segment_options` lists
+the segment counts a clock may have.
 
 ```yaml
 rules:
@@ -103,9 +126,6 @@ rules:
     vow:
       label: vow
       track_kind: progress
-      progress:
-        rollable: true
-        completion_moves: [move:classic/quest/fulfill_your_vow]
     clock:
       label: clock
       track_kind: clock

@@ -80,3 +80,92 @@ field declares no dependencies. Rulesets stand alone, so a ruleset's
 `expansion_dependencies` accepts only `optional`. Every listed ID should be an
 expansion of the same ruleset as the package; the schema can't tell expansion
 IDs from ruleset IDs, so build tools check this.
+
+## Ruleset rules
+
+A ruleset's `rules` describe how the game plays, so an app can read it from the
+package instead of knowing each ruleset in advance. Alongside `stats`,
+`condition_meters`, `impacts` and `special_tracks`, a ruleset declares:
+
+```json
+{
+  "rules": {
+    "tracks": {
+      "vow": { "label": "vow", "track_kind": "progress" },
+      "clock": {
+        "label": "clock",
+        "track_kind": "clock",
+        "clock": { "segment_options": [4, 6, 8, 10] }
+      }
+    },
+    "position": {
+      "label": "position",
+      "states": {
+        "reactive": { "label": "In a Bad Spot" },
+        "proactive": { "label": "In Control" }
+      },
+      "order": ["reactive", "proactive"]
+    },
+    "momentum": { "min": -6, "max": 10, "default_reset": 2, "starting_value": 2 },
+    "challenge_ranks": {
+      "troublesome": { "label": "troublesome", "progress_ticks": 12 },
+      "epic": { "label": "epic", "progress_ticks": 1 }
+    }
+  }
+}
+```
+
+- `tracks` lists the types of track that players create during play. A track
+  type's `track_kind` says which parts it has: `progress` is a progress track,
+  `clock` is a clock, and `hybrid` is a progress track paired with a clock,
+  like a scene challenge. A type with a clock has a `clock` object, whose
+  `segment_options` lists the segment counts a clock may have and needs at
+  least one.
+- `position` describes how much control a character has over a situation:
+  initiative in classic Ironsworn, position in Starforged. `states` is a
+  dictionary of the states, each with a `label` and an optional `description`.
+  `order` lists every state key from least to most favorable, so gaining
+  position moves one state later and losing it one earlier. `starting_state` is
+  optional: with it, a character always has a position and begins there; without
+  it, a character has a position only while it matters, such as during a fight.
+  It names the states only; it doesn't say which moves depend on them.
+
+  A ruleset may use any state keys. By convention rulesets share `reactive`
+  (forced to react), `proactive` (acting on your own terms) and, where there is
+  one, `neutral`, so that the states of different rulesets line up and can be
+  merged by key.
+- `momentum` gives momentum's range, its starting and reset values, and how
+  much each marked impact lowers its maximum (`impact_max_penalty`) and its
+  reset value (`impact_reset_penalty`). Every value defaults to the standard
+  Ironsworn one, so a ruleset that plays that way writes `"momentum": {}`.
+- `challenge_ranks` is keyed by rank. `progress_ticks` is how many ticks a
+  progress track of that rank gains each time progress is marked. It also
+  orders the ranks: the fewer the ticks, the higher the rank, so two ranks of
+  a ruleset can't share a value.
+
+Each special track also says which kind of track it is: `track_kind` (always
+`progress` today, and the default). Each kind keeps its settings in a property
+of the same name, so a `progress` special track must have `progress`:
+`experience_per_box` (default `0`) and an optional `rollover`. A track with `rollover` is cleared when it fills and
+marking continues, earning `rollover.experience_per_box` for each box from then
+on. A track without it stays full. The track doesn't say how much a mark is
+worth: that comes from the move or other rule that prompts it. Check `track_kind` before reading
+`progress`.
+
+`position` and `momentum` are optional: a ruleset that doesn't use one leaves
+it out, and it is then absent from the built rules too. `tracks` and
+`challenge_ranks` are empty when omitted. An expansion may declare any of these
+to add to its ruleset's rules, and needs none of them.
+
+### Challenge ranks on content
+
+NPCs, NPC variants and delve sites name their rank with `challenge_rank`, a key
+of `rules.challenge_ranks`:
+
+```json
+{ "name": "Wolf", "rank": 2, "challenge_rank": "dangerous" }
+```
+
+The key may come from the package's own rules, its ruleset's, or those of an
+expansion it lists in `expansion_dependencies`. `challenge_rank` is optional.
+The numeric `rank` (1 to 5) is deprecated but still required.

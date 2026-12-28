@@ -13,6 +13,7 @@ import {
 	combineIdMaps,
 	extractIdRefs,
 	RulesPackageBuilder,
+	validateChallengeRanks,
 	validateDiceRange,
 	validateOracleCollection,
 	validateOracleRollable,
@@ -87,9 +88,18 @@ describe('@datasworn-community/build-tools', () => {
 						condition_meters: {},
 						impacts: {},
 						special_tracks: {},
+						position: {
+							label: 'initiative',
+							states: {
+								reactive: { label: 'Your foe has initiative' },
+								proactive: { label: 'You have initiative' }
+							},
+							order: ['reactive', 'proactive']
+						},
+						momentum: {},
 						tags: {}
 					}
-				} as DataswornSource.RulesPackage
+				} as unknown as DataswornSource.RulesPackage
 			}
 		)
 
@@ -339,6 +349,15 @@ describe('@datasworn-community/build-tools', () => {
 					condition_meters: {},
 					impacts: {},
 					special_tracks: {},
+					position: {
+						label: 'initiative',
+						states: {
+							reactive: { label: 'Your foe has initiative' },
+							proactive: { label: 'You have initiative' }
+						},
+						order: ['reactive', 'proactive']
+					},
+					momentum: {},
 					tags: {}
 				}
 			})}\n`
@@ -648,6 +667,15 @@ rules:
   condition_meters: {}
   impacts: {}
   special_tracks: {}
+  position:
+    label: initiative
+    states:
+      reactive:
+        label: Your foe has initiative
+      proactive:
+        label: You have initiative
+    order: [reactive, proactive]
+  momentum: {}
   tags: {}
 `
 		)
@@ -695,6 +723,15 @@ rules:
   condition_meters: {}
   impacts: {}
   special_tracks: {}
+  position:
+    label: initiative
+    states:
+      reactive:
+        label: Your foe has initiative
+      proactive:
+        label: You have initiative
+    order: [reactive, proactive]
+  momentum: {}
   tags: {}
 oracles:
   fixture:
@@ -788,6 +825,15 @@ async function writeMinimalRuleset(
 				condition_meters: {},
 				impacts: {},
 				special_tracks: {},
+				position: {
+					label: 'initiative',
+					states: {
+						reactive: { label: 'Your foe has initiative' },
+						proactive: { label: 'You have initiative' }
+					},
+					order: ['reactive', 'proactive']
+				},
+				momentum: {},
 				tags: {}
 			},
 			...extra
@@ -820,6 +866,15 @@ function inMemoryRuleset(
 			condition_meters: {},
 			impacts: {},
 			special_tracks: {},
+			position: {
+				label: 'initiative',
+				states: {
+					reactive: { label: 'Your foe has initiative' },
+					proactive: { label: 'You have initiative' }
+				},
+				order: ['reactive', 'proactive']
+			},
+			momentum: {},
 			tags: {}
 		},
 		...extra
@@ -2351,5 +2406,614 @@ describe('expansion_dependencies checks', () => {
 			],
 			warnings: []
 		})
+	})
+})
+
+describe('ruleset rules schema', () => {
+	const position = {
+		label: 'position',
+		states: {
+			reactive: { label: 'In a Bad Spot' },
+			proactive: { label: 'In Control' }
+		},
+		order: ['reactive', 'proactive']
+	}
+	const baseRules = {
+		stats: {},
+		condition_meters: {},
+		impacts: {},
+		special_tracks: {},
+		position,
+		momentum: {},
+		tags: {}
+	}
+
+	async function buildRuleset(rules: Record<string, unknown>) {
+		const workDir = await mkdtemp(path.join(tmpdir(), 'datasworn-build-'))
+		const sourceDir = path.join(workDir, 'source')
+		await writeMinimalRuleset(sourceDir, 'fixture', { rules })
+
+		return await buildRulesPackage({
+			id: 'fixture',
+			type: 'ruleset',
+			source: sourceDir,
+			outDir: path.join(workDir, 'out')
+		})
+	}
+
+	test('fills the standard values that a momentum rule omits', async () => {
+		const result = await buildRuleset(baseRules)
+
+		expect(result.data.rules?.momentum).toEqual({
+			min: -6,
+			max: 10,
+			default_reset: 2,
+			starting_value: 2,
+			impact_max_penalty: 1,
+			impact_reset_penalty: 1
+		})
+	})
+
+	test('keeps the momentum values a ruleset declares', async () => {
+		const result = await buildRuleset({
+			...baseRules,
+			momentum: { min: -4, max: 8, impact_reset_penalty: 2 }
+		})
+
+		expect(result.data.rules?.momentum).toEqual({
+			min: -4,
+			max: 8,
+			default_reset: 2,
+			starting_value: 2,
+			impact_max_penalty: 1,
+			impact_reset_penalty: 2
+		})
+	})
+
+	test('gives a ruleset empty tracks and challenge ranks when the source omits them', async () => {
+		const result = await buildRuleset(baseRules)
+
+		expect(result.data.rules?.tracks).toEqual({})
+		expect(result.data.rules?.challenge_ranks).toEqual({})
+	})
+
+	test('keeps a progress track type', async () => {
+		const vow = { label: 'vow', track_kind: 'progress' as const }
+		const result = await buildRuleset({ ...baseRules, tracks: { vow } })
+
+		expect(result.data.rules?.tracks).toEqual({ vow })
+	})
+
+	test('keeps the segment options of a clock', async () => {
+		const clock = {
+			label: 'clock',
+			track_kind: 'clock' as const,
+			clock: { segment_options: [4, 6, 8, 10] }
+		}
+		const result = await buildRuleset({ ...baseRules, tracks: { clock } })
+
+		expect(result.data.rules?.tracks).toEqual({ clock })
+	})
+
+	test('keeps the clock settings of a hybrid track type', async () => {
+		const scene_challenge = {
+			label: 'scene challenge',
+			track_kind: 'hybrid' as const,
+			clock: { segment_options: [4] }
+		}
+		const result = await buildRuleset({
+			...baseRules,
+			tracks: { scene_challenge }
+		})
+
+		expect(result.data.rules?.tracks).toEqual({ scene_challenge })
+	})
+
+	test('rejects a track kind other than progress, clock or hybrid', async () => {
+		await expect(
+			buildRuleset({
+				...baseRules,
+				tracks: { vow: { label: 'vow', track_kind: 'legacy' } }
+			})
+		).rejects.toThrow('source validation failed')
+	})
+
+	test('rejects clock settings on a progress track type', async () => {
+		await expect(
+			buildRuleset({
+				...baseRules,
+				tracks: {
+					vow: {
+						label: 'vow',
+						track_kind: 'progress',
+						clock: { segment_options: [4] }
+					}
+				}
+			})
+		).rejects.toThrow('source validation failed')
+	})
+
+	test('rejects a clock without segment options', async () => {
+		await expect(
+			buildRuleset({
+				...baseRules,
+				tracks: {
+					clock: {
+						label: 'clock',
+						track_kind: 'clock',
+						clock: { segment_options: [] }
+					}
+				}
+			})
+		).rejects.toThrow('source validation failed')
+	})
+
+	test('rejects a hybrid track type without a clock', async () => {
+		await expect(
+			buildRuleset({
+				...baseRules,
+				tracks: {
+					scene_challenge: {
+						label: 'scene challenge',
+						track_kind: 'hybrid'
+					}
+				}
+			})
+		).rejects.toThrow('source validation failed')
+	})
+
+	test('keeps challenge ranks keyed by rank', async () => {
+		const challenge_ranks = {
+			troublesome: { label: 'troublesome', progress_ticks: 12 },
+			epic: { label: 'epic', progress_ticks: 1 }
+		}
+		const result = await buildRuleset({ ...baseRules, challenge_ranks })
+
+		expect(result.data.rules?.challenge_ranks).toEqual(challenge_ranks)
+	})
+
+	test('rejects a challenge rank without progress ticks', async () => {
+		await expect(
+			buildRuleset({
+				...baseRules,
+				challenge_ranks: { troublesome: { label: 'troublesome' } }
+			})
+		).rejects.toThrow('source validation failed')
+	})
+
+	test('keeps the position states and order a ruleset declares', async () => {
+		const threeStates = {
+			label: 'position',
+			states: {
+				reactive: {
+					label: 'Desperate',
+					description: 'You are reacting rather than acting on your own terms.'
+				},
+				neutral: { label: 'Pressured' },
+				proactive: { label: 'Favored' }
+			},
+			order: ['reactive', 'neutral', 'proactive'],
+			starting_state: 'neutral'
+		}
+		const result = await buildRuleset({ ...baseRules, position: threeStates })
+
+		expect(result.data.rules?.position).toEqual(threeStates)
+	})
+
+	test('leaves starting_state out when a ruleset has none', async () => {
+		const result = await buildRuleset(baseRules)
+
+		expect(result.data.rules?.position).toEqual(position)
+	})
+
+	test('accepts state keys outside the shared convention', async () => {
+		const result = await buildRuleset({
+			...baseRules,
+			position: {
+				label: 'footing',
+				states: {
+					cornered: { label: 'Cornered' },
+					steady: { label: 'Steady' },
+					dominant: { label: 'Dominant' },
+					unstoppable: { label: 'Unstoppable' }
+				},
+				order: ['cornered', 'steady', 'dominant', 'unstoppable']
+			}
+		})
+
+		expect(result.data.rules?.position?.order).toEqual([
+			'cornered',
+			'steady',
+			'dominant',
+			'unstoppable'
+		])
+	})
+
+	test('builds a ruleset without position', async () => {
+		const { position: _position, ...rules } = baseRules
+		const result = await buildRuleset(rules)
+
+		expect(result.data.rules).not.toHaveProperty('position')
+	})
+
+	test('rejects position without states', async () => {
+		await expect(
+			buildRuleset({
+				...baseRules,
+				position: { label: 'position', states: {}, order: ['reactive'] }
+			})
+		).rejects.toThrow('source validation failed')
+	})
+
+	test('rejects position without an order', async () => {
+		const { order: _order, ...unordered } = position
+
+		await expect(
+			buildRuleset({ ...baseRules, position: unordered })
+		).rejects.toThrow('source validation failed')
+	})
+
+	test('rejects an order that lists a state twice', async () => {
+		await expect(
+			buildRuleset({
+				...baseRules,
+				position: { ...position, order: ['reactive', 'proactive', 'reactive'] }
+			})
+		).rejects.toThrow('source validation failed')
+	})
+
+	test('rejects an order that leaves out a state', async () => {
+		await expect(
+			buildRuleset({ ...baseRules, position: { ...position, order: ['reactive'] } })
+		).rejects.toThrow(
+			'position.order leaves out proactive, which position.states declares'
+		)
+	})
+
+	test('rejects an order that names an undeclared state', async () => {
+		await expect(
+			buildRuleset({
+				...baseRules,
+				position: { ...position, order: ['reactive', 'neutral', 'proactive'] }
+			})
+		).rejects.toThrow(
+			"position.order lists neutral, which position.states doesn't declare"
+		)
+	})
+
+	test('rejects a starting state that is not declared', async () => {
+		await expect(
+			buildRuleset({
+				...baseRules,
+				position: { ...position, starting_state: 'neutral' }
+			})
+		).rejects.toThrow(
+			"position.starting_state is neutral, which position.states doesn't declare"
+		)
+	})
+
+	test('rejects challenge ranks that share a progress_ticks value', async () => {
+		await expect(
+			buildRuleset({
+				...baseRules,
+				challenge_ranks: {
+					troublesome: { label: 'troublesome', progress_ticks: 12 },
+					dangerous: { label: 'dangerous', progress_ticks: 12 }
+				}
+			})
+		).rejects.toThrow(
+			"challenge_ranks.troublesome and challenge_ranks.dangerous both have 12 progress_ticks, so they can't be ordered"
+		)
+	})
+
+	test('builds a ruleset without momentum', async () => {
+		const { momentum: _momentum, ...rules } = baseRules
+		const result = await buildRuleset(rules)
+
+		expect(result.data.rules).not.toHaveProperty('momentum')
+	})
+
+	test('fills the settings a special track omits', async () => {
+		const result = await buildRuleset({
+			...baseRules,
+			special_tracks: {
+				bonds: {
+					label: 'bonds',
+					description: 'Bonds with people and communities.',
+					progress: {}
+				}
+			}
+		})
+		const bonds = result.data.rules?.special_tracks?.bonds
+
+		expect(bonds).toMatchObject({
+			track_kind: 'progress',
+			progress: { experience_per_box: 0 }
+		})
+		expect(bonds?.progress).not.toHaveProperty('rollover')
+	})
+
+	test('keeps a special track that rolls over and earns experience', async () => {
+		const quests = {
+			label: 'quests',
+			description: 'Swearing and fulfilling vows.',
+			progress: {
+				experience_per_box: 2,
+				rollover: { experience_per_box: 1 }
+			}
+		}
+		const result = await buildRuleset({
+			...baseRules,
+			special_tracks: { quests_legacy: quests }
+		})
+
+		expect(result.data.rules?.special_tracks?.quests_legacy).toMatchObject({
+			...quests,
+			track_kind: 'progress'
+		})
+	})
+
+	test('rejects a progress special track without progress settings', async () => {
+		await expect(
+			buildRuleset({
+				...baseRules,
+				special_tracks: {
+					bonds: {
+						label: 'bonds',
+						description: 'Bonds with people and communities.'
+					}
+				}
+			})
+		).rejects.toThrow('source validation failed')
+	})
+
+	test('lets an expansion add a track type without declaring the other rules', async () => {
+		const workDir = await mkdtemp(path.join(tmpdir(), 'datasworn-build-'))
+		const sourceDir = path.join(workDir, 'source')
+		await writeMinimalExpansion(sourceDir, 'fixture', 'base', {
+			rules: {
+				tracks: {
+					scene_challenge: {
+						label: 'scene challenge',
+						track_kind: 'hybrid',
+						clock: { segment_options: [4] }
+					}
+				}
+			}
+		})
+
+		const result = await buildRulesPackage({
+			id: 'fixture',
+			type: 'expansion',
+			source: sourceDir,
+			outDir: path.join(workDir, 'out')
+		})
+
+		expect(result.data.rules?.tracks).toEqual({
+			scene_challenge: {
+				label: 'scene challenge',
+				track_kind: 'hybrid',
+				clock: { segment_options: [4] }
+			}
+		})
+		expect(result.data.rules).not.toHaveProperty('position')
+		expect(result.data.rules).not.toHaveProperty('momentum')
+	})
+})
+
+describe('challenge_rank references', () => {
+	const ranks = {
+		troublesome: { label: 'troublesome', progress_ticks: 12 },
+		epic: { label: 'epic', progress_ticks: 1 }
+	}
+	const npcs = (challenge_rank: string) => ({
+		foes: {
+			_id: 'npc_collection:fixture/foes',
+			type: 'npc_collection',
+			name: 'Foes',
+			_source: sourceInfo,
+			collections: {},
+			contents: {
+				wolf: {
+					_id: 'npc:fixture/foes/wolf',
+					type: 'npc',
+					name: 'Wolf',
+					_source: sourceInfo,
+					rank: 1,
+					challenge_rank,
+					nature: 'Animal',
+					summary: 'A hungry wolf.',
+					features: [],
+					description: 'A wolf.',
+					drives: [],
+					tactics: [],
+					variants: {}
+				}
+			}
+		}
+	})
+	const ruleset = {
+		_id: 'base',
+		type: 'ruleset',
+		rules: { challenge_ranks: ranks }
+	} as unknown as Datasworn.RulesPackage
+	const expansion = (
+		challenge_rank: string,
+		extra: Record<string, unknown> = {}
+	) =>
+		({
+			_id: 'fixture',
+			type: 'expansion',
+			ruleset: 'base',
+			npcs: npcs(challenge_rank),
+			...extra
+		}) as unknown as Datasworn.RulesPackage
+
+	test('accepts a rank the package itself declares', () => {
+		const data = {
+			_id: 'fixture',
+			type: 'ruleset',
+			rules: { challenge_ranks: ranks },
+			npcs: npcs('epic')
+		} as unknown as Datasworn.RulesPackage
+
+		expect(validateChallengeRanks(data, { fixture: data })).toEqual({
+			errors: [],
+			warnings: []
+		})
+	})
+
+	test('rejects a rank the package does not declare', () => {
+		const data = {
+			_id: 'fixture',
+			type: 'ruleset',
+			rules: { challenge_ranks: ranks },
+			npcs: npcs('legendary')
+		} as unknown as Datasworn.RulesPackage
+
+		expect(validateChallengeRanks(data, { fixture: data }).errors).toEqual([
+			'fixture: 1 challenge rank(s) not found in rules.challenge_ranks:\n  npc:fixture/foes/wolf: legendary'
+		])
+	})
+
+	test("accepts a rank that an expansion's ruleset declares", () => {
+		const data = expansion('troublesome')
+
+		expect(validateChallengeRanks(data, { fixture: data, base: ruleset })).toEqual({
+			errors: [],
+			warnings: []
+		})
+	})
+
+	test("rejects a rank that an expansion's ruleset does not declare", () => {
+		const data = expansion('legendary')
+
+		expect(
+			validateChallengeRanks(data, { fixture: data, base: ruleset }).errors
+		).toHaveLength(1)
+	})
+
+	test('accepts a rank an expansion adds for itself', () => {
+		const data = expansion('legendary', {
+			rules: {
+				challenge_ranks: { legendary: { label: 'legendary', progress_ticks: 1 } }
+			}
+		})
+
+		expect(
+			validateChallengeRanks(data, { fixture: data, base: ruleset }).errors
+		).toEqual([])
+	})
+
+	test('accepts a rank that a listed expansion declares', () => {
+		const data = expansion('legendary', {
+			expansion_dependencies: { required: ['more_ranks'] }
+		})
+		const moreRanks = {
+			_id: 'more_ranks',
+			type: 'expansion',
+			ruleset: 'base',
+			rules: {
+				challenge_ranks: { legendary: { label: 'legendary', progress_ticks: 1 } }
+			}
+		} as unknown as Datasworn.RulesPackage
+
+		expect(
+			validateChallengeRanks(data, {
+				fixture: data,
+				base: ruleset,
+				more_ranks: moreRanks
+			}).errors
+		).toEqual([])
+	})
+
+	test('ignores ranks declared by an expansion the package does not list', () => {
+		const data = expansion('legendary')
+		const moreRanks = {
+			_id: 'more_ranks',
+			type: 'expansion',
+			ruleset: 'base',
+			rules: {
+				challenge_ranks: { legendary: { label: 'legendary', progress_ticks: 1 } }
+			}
+		} as unknown as Datasworn.RulesPackage
+
+		expect(
+			validateChallengeRanks(data, {
+				fixture: data,
+				base: ruleset,
+				more_ranks: moreRanks
+			}).errors
+		).toHaveLength(1)
+	})
+
+	test('warns instead of failing when the ruleset is not loaded', () => {
+		const data = expansion('troublesome')
+		const report = validateChallengeRanks(data, { fixture: data })
+
+		expect(report.errors).toEqual([])
+		expect(report.warnings).toEqual([
+			"fixture: can't check 1 challenge rank(s) because the ruleset base isn't loaded:\n  npc:fixture/foes/wolf: troublesome"
+		])
+	})
+
+	test('builds a ruleset whose NPC uses a declared rank', async () => {
+		const workDir = await mkdtemp(path.join(tmpdir(), 'datasworn-build-'))
+		const sourceDir = path.join(workDir, 'source')
+		await writeMinimalRuleset(sourceDir, 'fixture', {
+			rules: { ...inMemoryRuleset().rules, challenge_ranks: ranks },
+			npcs: npcs('epic')
+		})
+
+		const result = await buildRulesPackage({
+			id: 'fixture',
+			type: 'ruleset',
+			source: sourceDir,
+			outDir: path.join(workDir, 'out')
+		})
+
+		expect(result.data.npcs?.foes?.contents.wolf).toMatchObject({
+			rank: 1,
+			challenge_rank: 'epic'
+		})
+	})
+
+	test('fails the build of a ruleset whose NPC uses an undeclared rank', async () => {
+		const workDir = await mkdtemp(path.join(tmpdir(), 'datasworn-build-'))
+		const sourceDir = path.join(workDir, 'source')
+		await writeMinimalRuleset(sourceDir, 'fixture', {
+			rules: { ...inMemoryRuleset().rules, challenge_ranks: ranks },
+			npcs: npcs('legendary')
+		})
+
+		await expect(
+			buildRulesPackage({
+				id: 'fixture',
+				type: 'ruleset',
+				source: sourceDir,
+				outDir: path.join(workDir, 'out')
+			})
+		).rejects.toThrow('challenge rank(s) not found in rules.challenge_ranks')
+	})
+
+	test('builds an NPC that has no challenge_rank', async () => {
+		const workDir = await mkdtemp(path.join(tmpdir(), 'datasworn-build-'))
+		const sourceDir = path.join(workDir, 'source')
+		const foes = npcs('epic')
+		const { challenge_rank: _challengeRank, ...wolf } = foes.foes.contents.wolf
+		await writeMinimalRuleset(sourceDir, 'fixture', {
+			npcs: { foes: { ...foes.foes, contents: { wolf } } }
+		})
+
+		const result = await buildRulesPackage({
+			id: 'fixture',
+			type: 'ruleset',
+			source: sourceDir,
+			outDir: path.join(workDir, 'out')
+		})
+
+		expect(result.data.npcs?.foes?.contents.wolf).not.toHaveProperty(
+			'challenge_rank'
+		)
 	})
 })
