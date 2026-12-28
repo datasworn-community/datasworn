@@ -113,7 +113,7 @@ ID map is empty.
 
 ### Non-breaking changes
 
-#### Track types in rules ([#64](https://github.com/datasworn-community/datasworn/pull/64), [#66](https://github.com/datasworn-community/datasworn/pull/66))
+#### Track types in rules ([#64](https://github.com/datasworn-community/datasworn/pull/64))
 
 `rules.tracks` lists a ruleset's track types. Each has a `label` and a
 `track_kind` of `progress`, `clock` or `hybrid`, which decides its settings:

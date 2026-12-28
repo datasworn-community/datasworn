@@ -10885,7 +10885,6 @@
 										"#/definitions/SemanticVersion",
 										"#/definitions/SpecialTrackRollMethod",
 										"#/definitions/SvgImageUrl",
-										"#/definitions/TrackKind",
 										"#/definitions/TruthId",
 										"#/definitions/TruthIdWildcard",
 										"#/definitions/TruthOptionId",
@@ -11061,25 +11060,133 @@
 				}
 			}
 		},
-		"TrackKind": {
-			"title": "TrackKind",
-			"description": "The mechanical form of a type of track.\n\n  - `progress`: A progress track: ten boxes of four ticks each, marked according to a challenge rank.\n  - `clock`: A clock: a number of segments that are filled one at a time.\n  - `hybrid`: A progress track paired with a clock, like a scene challenge (Starforged).",
-			"enum": [
-				"progress",
-				"clock",
-				"hybrid"
-			]
+		"TrackClockRule": {
+			"title": "TrackClockRule",
+			"description": "Describes the clock of a type of track: a number of segments that are filled one at a time.",
+			"type": "object",
+			"required": [
+				"segment_options"
+			],
+			"properties": {
+				"segment_options": {
+					"minItems": 1,
+					"examples": [
+						[
+							4,
+							6,
+							8,
+							10
+						],
+						[
+							4
+						]
+					],
+					"description": "The numbers of segments that a clock of this type may have. One is chosen when the track is created.",
+					"type": "array",
+					"items": {
+						"minimum": 1,
+						"type": "integer"
+					}
+				}
+			}
+		},
+		"TrackProgressRule": {
+			"title": "TrackProgressRule",
+			"description": "Describes the progress track of a type of track: ten boxes of four ticks each, marked according to a challenge rank chosen when the track is created.",
+			"type": "object",
+			"required": [
+				"rollable",
+				"completion_moves"
+			],
+			"properties": {
+				"rollable": {
+					"default": false,
+					"description": "Can a progress roll be made against tracks of this type?",
+					"type": "boolean"
+				},
+				"completion_moves": {
+					"default": [],
+					"examples": [
+						[
+							"move:starforged/quest/fulfill_your_vow"
+						]
+					],
+					"description": "The moves that are made to complete a track of this type, usually with a progress roll.",
+					"type": "array",
+					"items": {
+						"$ref": "#/definitions/AnyMoveId"
+					}
+				}
+			}
 		},
 		"TrackRule": {
 			"title": "TrackRule",
-			"description": "Describes a type of track that players create during play, like a vow, a journey, a clock, or a scene challenge (Starforged). For tracks that belong to a player character for their whole life, see SpecialTrackRule.",
+			"description": "Describes a type of track that players create during play, like a vow, a journey, a clock, or a scene challenge (Starforged). Its `track_kind` says which parts it has, and each part carries its own settings. For tracks that belong to a player character for their whole life, see SpecialTrackRule.",
+			"properties": {
+				"track_kind": {
+					"enum": [
+						"progress",
+						"clock",
+						"hybrid"
+					]
+				}
+			},
+			"additionalProperties": true,
+			"allOf": [
+				{
+					"if": {
+						"properties": {
+							"track_kind": {
+								"const": "progress",
+								"type": "string"
+							}
+						}
+					},
+					"then": {
+						"$ref": "#/definitions/TrackRuleProgress"
+					}
+				},
+				{
+					"if": {
+						"properties": {
+							"track_kind": {
+								"const": "clock",
+								"type": "string"
+							}
+						}
+					},
+					"then": {
+						"$ref": "#/definitions/TrackRuleClock"
+					}
+				},
+				{
+					"if": {
+						"properties": {
+							"track_kind": {
+								"const": "hybrid",
+								"type": "string"
+							}
+						}
+					},
+					"then": {
+						"$ref": "#/definitions/TrackRuleHybrid"
+					}
+				}
+			],
+			"required": [
+				"track_kind"
+			],
+			"type": "object",
+			"remarks": "Deserialize as a discriminated union/polymorphic object type, using the `track_kind` property as a discriminator."
+		},
+		"TrackRuleClock": {
+			"title": "TrackRuleClock",
+			"description": "A type of track that is a clock.",
 			"type": "object",
 			"required": [
 				"label",
 				"track_kind",
-				"rollable",
-				"segment_options",
-				"completion_moves"
+				"clock"
 			],
 			"properties": {
 				"label": {
@@ -11092,42 +11199,71 @@
 					"$ref": "#/definitions/Label"
 				},
 				"track_kind": {
-					"$ref": "#/definitions/TrackKind"
+					"const": "clock",
+					"type": "string"
 				},
-				"rollable": {
-					"default": false,
-					"description": "Can a progress roll be made against tracks of this type?",
-					"type": "boolean"
-				},
-				"segment_options": {
-					"default": [],
+				"clock": {
+					"$ref": "#/definitions/TrackClockRule"
+				}
+			}
+		},
+		"TrackRuleHybrid": {
+			"title": "TrackRuleHybrid",
+			"description": "A type of track that pairs a progress track with a clock, like a scene challenge (Starforged).",
+			"type": "object",
+			"required": [
+				"label",
+				"track_kind",
+				"progress",
+				"clock"
+			],
+			"properties": {
+				"label": {
+					"description": "A label for this type of track.",
 					"examples": [
-						[
-							4,
-							6,
-							8,
-							10
-						]
+						"vow",
+						"clock",
+						"scene challenge"
 					],
-					"description": "The numbers of clock segments that a track of this type may have. Empty for tracks that don't have a clock.",
-					"type": "array",
-					"items": {
-						"minimum": 1,
-						"type": "integer"
-					}
+					"$ref": "#/definitions/Label"
 				},
-				"completion_moves": {
-					"default": [],
+				"track_kind": {
+					"const": "hybrid",
+					"type": "string"
+				},
+				"progress": {
+					"$ref": "#/definitions/TrackProgressRule"
+				},
+				"clock": {
+					"$ref": "#/definitions/TrackClockRule"
+				}
+			}
+		},
+		"TrackRuleProgress": {
+			"title": "TrackRuleProgress",
+			"description": "A type of track that is a progress track, like a vow or a journey.",
+			"type": "object",
+			"required": [
+				"label",
+				"track_kind",
+				"progress"
+			],
+			"properties": {
+				"label": {
+					"description": "A label for this type of track.",
 					"examples": [
-						[
-							"move:starforged/scene_challenge/finish_the_scene"
-						]
+						"vow",
+						"clock",
+						"scene challenge"
 					],
-					"description": "The moves that are made to complete a track of this type, usually with a progress roll.",
-					"type": "array",
-					"items": {
-						"$ref": "#/definitions/AnyMoveId"
-					}
+					"$ref": "#/definitions/Label"
+				},
+				"track_kind": {
+					"const": "progress",
+					"type": "string"
+				},
+				"progress": {
+					"$ref": "#/definitions/TrackProgressRule"
 				}
 			}
 		},

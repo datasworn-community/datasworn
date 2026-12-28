@@ -91,8 +91,16 @@ package instead of knowing each ruleset in advance. Alongside `stats`,
 {
   "rules": {
     "tracks": {
-      "vow": { "label": "vow", "track_kind": "progress", "rollable": true },
-      "clock": { "label": "clock", "track_kind": "clock", "segment_options": [4, 6, 8, 10] }
+      "vow": {
+        "label": "vow",
+        "track_kind": "progress",
+        "progress": { "rollable": true, "completion_moves": ["move:classic/quest/fulfill_your_vow"] }
+      },
+      "clock": {
+        "label": "clock",
+        "track_kind": "clock",
+        "clock": { "segment_options": [4, 6, 8, 10] }
+      }
     },
     "position": {
       "label": "position",
@@ -111,10 +119,13 @@ package instead of knowing each ruleset in advance. Alongside `stats`,
 }
 ```
 
-- `tracks` lists the types of track that players create during play. Its
-  `track_kind` is `progress`, `clock` or `hybrid` (a progress track paired with
-  a clock). `rollable`, `segment_options` and `completion_moves` default to
-  `false`, `[]` and `[]`.
+- `tracks` lists the types of track that players create during play. A track
+  type's `track_kind` says which parts it has, and each part has its own
+  settings: `progress` has a `progress` object, `clock` has a `clock` object,
+  and `hybrid` (a progress track paired with a clock, like a scene challenge)
+  has both. In `progress`, `rollable` and `completion_moves` default to `false`
+  and `[]`. In `clock`, `segment_options` lists the segment counts a clock may
+  have and needs at least one.
 - `position` describes how much control a character has over a situation:
   initiative in classic Ironsworn, position in Starforged. `states` is a
   dictionary of the states, each with a `label` and an optional `description`.

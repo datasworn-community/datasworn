@@ -5119,18 +5119,44 @@ export interface TextField {
 }
 
 /**
- * The mechanical form of a type of track.
- * 
- *   - `progress`: A progress track: ten boxes of four ticks each, marked according to a challenge rank.
- *   - `clock`: A clock: a number of segments that are filled one at a time.
- *   - `hybrid`: A progress track paired with a clock, like a scene challenge (Starforged).
+ * Describes the clock of a type of track: a number of segments that are filled one at a time.
  */
-export type TrackKind = "progress" | "clock" | "hybrid"
+export interface TrackClockRule {
+	/**
+	 * The numbers of segments that a clock of this type may have. One is chosen when the track is created.
+	 * @example [ 4, 6, 8, 10 ]
+	 * @example [ 4 ]
+	 */
+	segment_options: number[];
+}
 
 /**
- * Describes a type of track that players create during play, like a vow, a journey, a clock, or a scene challenge (Starforged). For tracks that belong to a player character for their whole life, see SpecialTrackRule.
+ * Describes the progress track of a type of track: ten boxes of four ticks each, marked according to a challenge rank chosen when the track is created.
  */
-export interface TrackRule {
+export interface TrackProgressRule {
+	/**
+	 * Can a progress roll be made against tracks of this type?
+	 * @default false
+	 */
+	rollable: boolean;
+	/**
+	 * The moves that are made to complete a track of this type, usually with a progress roll.
+	 * @example [ "move:starforged/quest/fulfill_your_vow" ]
+	 * @default []
+	 */
+	completion_moves: AnyMoveId[];
+}
+
+/**
+ * Describes a type of track that players create during play, like a vow, a journey, a clock, or a scene challenge (Starforged). Its `track_kind` says which parts it has, and each part carries its own settings. For tracks that belong to a player character for their whole life, see SpecialTrackRule.
+ * @remarks Deserialize as a discriminated union/polymorphic object type, using the `track_kind` property as a discriminator.
+ */
+export type TrackRule = TrackRuleProgress | TrackRuleClock | TrackRuleHybrid
+
+/**
+ * A type of track that is a clock.
+ */
+export interface TrackRuleClock {
 	/**
 	 * A label for this type of track.
 	 * @example "vow"
@@ -5138,24 +5164,39 @@ export interface TrackRule {
 	 * @example "scene challenge"
 	 */
 	label: Label;
-	track_kind: TrackKind;
+	track_kind: "clock";
+	clock: TrackClockRule;
+}
+
+/**
+ * A type of track that pairs a progress track with a clock, like a scene challenge (Starforged).
+ */
+export interface TrackRuleHybrid {
 	/**
-	 * Can a progress roll be made against tracks of this type?
-	 * @default false
+	 * A label for this type of track.
+	 * @example "vow"
+	 * @example "clock"
+	 * @example "scene challenge"
 	 */
-	rollable: boolean;
+	label: Label;
+	track_kind: "hybrid";
+	progress: TrackProgressRule;
+	clock: TrackClockRule;
+}
+
+/**
+ * A type of track that is a progress track, like a vow or a journey.
+ */
+export interface TrackRuleProgress {
 	/**
-	 * The numbers of clock segments that a track of this type may have. Empty for tracks that don't have a clock.
-	 * @example [ 4, 6, 8, 10 ]
-	 * @default []
+	 * A label for this type of track.
+	 * @example "vow"
+	 * @example "clock"
+	 * @example "scene challenge"
 	 */
-	segment_options: number[];
-	/**
-	 * The moves that are made to complete a track of this type, usually with a progress roll.
-	 * @example [ "move:starforged/scene_challenge/finish_the_scene" ]
-	 * @default []
-	 */
-	completion_moves: AnyMoveId[];
+	label: Label;
+	track_kind: "progress";
+	progress: TrackProgressRule;
 }
 
 /**
