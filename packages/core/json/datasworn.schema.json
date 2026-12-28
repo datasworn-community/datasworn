@@ -1782,7 +1782,7 @@
 						2,
 						1
 					],
-					"description": "The number of ticks added to a progress track of this rank each time progress is marked. A progress box holds 4 ticks.",
+					"description": "The number of ticks added to a progress track of this rank each time progress is marked. A progress box holds 4 ticks. This also orders a ruleset's ranks: the fewer the ticks, the higher the rank, so no two ranks of a ruleset have the same value.",
 					"type": "integer"
 				}
 			}
@@ -9347,7 +9347,7 @@
 				"challenge_ranks": {
 					"default": {},
 					"remarks": "Deserialize as a dictionary object.",
-					"description": "Describes the challenge ranks of this ruleset, like troublesome or epic, and how quickly a progress track of each rank fills.",
+					"description": "Describes the challenge ranks of this ruleset, like troublesome or epic, and how quickly a progress track of each rank fills. Ranks are ordered by `progress_ticks`, from the most ticks (the lowest rank) to the fewest (the highest).",
 					"type": "object",
 					"patternProperties": {
 						"^[a-z][a-z0-9_]*$": {
@@ -9689,7 +9689,7 @@
 				"challenge_ranks": {
 					"default": {},
 					"remarks": "Deserialize as a dictionary object.",
-					"description": "Describes the challenge ranks of this ruleset, like troublesome or epic, and how quickly a progress track of each rank fills.",
+					"description": "Describes the challenge ranks of this ruleset, like troublesome or epic, and how quickly a progress track of each rank fills. Ranks are ordered by `progress_ticks`, from the most ticks (the lowest rank) to the fewest (the highest).",
 					"type": "object",
 					"patternProperties": {
 						"^[a-z][a-z0-9_]*$": {

@@ -176,6 +176,25 @@ export function validatePositionRule(rule: Datasworn.PositionRule): true {
 	return true
 }
 
+/**
+ * Validate that no two challenge ranks have the same `progress_ticks`, which
+ * is what orders them.
+ */
+export function validateChallengeRankOrder(
+	ranks: Record<string, Datasworn.ChallengeRankRule>
+): true {
+	const keysByTicks = new Map<number, string>()
+	for (const [key, rank] of Object.entries(ranks)) {
+		const other = keysByTicks.get(rank.progress_ticks)
+		if (other != null)
+			throw new Error(
+				`challenge_ranks.${other} and challenge_ranks.${key} both have ${rank.progress_ticks} progress_ticks, so they can't be ordered`
+			)
+		keysByTicks.set(rank.progress_ticks, key)
+	}
+	return true
+}
+
 /** Semantic validators applied after a package passes output-schema validation. */
 export const Validators = {
 	oracle_rollable: validateOracleRollable,

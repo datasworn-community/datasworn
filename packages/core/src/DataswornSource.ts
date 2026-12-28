@@ -803,7 +803,7 @@ export interface ChallengeRankRule {
 	 */
 	label: Label;
 	/**
-	 * The number of ticks added to a progress track of this rank each time progress is marked. A progress box holds 4 ticks.
+	 * The number of ticks added to a progress track of this rank each time progress is marked. A progress box holds 4 ticks. This also orders a ruleset's ranks: the fewer the ticks, the higher the rank, so no two ranks of a ruleset have the same value.
 	 * @example 12
 	 * @example 8
 	 * @example 4
@@ -4507,7 +4507,7 @@ export interface Rules {
 	 */
 	momentum: MomentumRule;
 	/**
-	 * Describes the challenge ranks of this ruleset, like troublesome or epic, and how quickly a progress track of each rank fills.
+	 * Describes the challenge ranks of this ruleset, like troublesome or epic, and how quickly a progress track of each rank fills. Ranks are ordered by `progress_ticks`, from the most ticks (the lowest rank) to the fewest (the highest).
 	 * @remarks Deserialize as a dictionary object.
 	 * @default {}
 	 */
@@ -4710,7 +4710,7 @@ export interface RulesExpansion {
 	 */
 	momentum?: MomentumRule;
 	/**
-	 * Describes the challenge ranks of this ruleset, like troublesome or epic, and how quickly a progress track of each rank fills.
+	 * Describes the challenge ranks of this ruleset, like troublesome or epic, and how quickly a progress track of each rank fills. Ranks are ordered by `progress_ticks`, from the most ticks (the lowest rank) to the fewest (the highest).
 	 * @remarks Deserialize as a dictionary object.
 	 * @default {}
 	 */

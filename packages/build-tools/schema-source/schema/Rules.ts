@@ -62,7 +62,7 @@ export const Rules = Type.Object(
 			Type.Ref(ChallengeRankRule, { default: undefined }),
 			{
 				description:
-					'Describes the challenge ranks of this ruleset, like troublesome or epic, and how quickly a progress track of each rank fills.'
+					'Describes the challenge ranks of this ruleset, like troublesome or epic, and how quickly a progress track of each rank fills. Ranks are ordered by `progress_ticks`, from the most ticks (the lowest rank) to the fewest (the highest).'
 			}
 		),
 		tags: Generic.Dictionary(Type.Ref(TagRule), {

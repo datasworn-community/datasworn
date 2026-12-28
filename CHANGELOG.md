@@ -73,6 +73,10 @@ and, where there is one, `neutral` lets the states of different rulesets line
 up. The build fails if `order` doesn't name each state exactly once, or if
 `starting_state` isn't one of them.
 
+Challenge ranks are ordered by `progress_ticks`: the fewer ticks a rank marks,
+the higher it is. The build fails if two ranks of a ruleset have the same
+value.
+
 `tracks` and `challenge_ranks` default to `{}`, and the other special track
 fields have defaults (`track_kind: progress`, `on_fill: stop`,
 `progress.ticks_per_mark: 1`, `progress.experience_per_box: 0`), so a ruleset

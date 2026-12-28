@@ -133,7 +133,9 @@ package instead of knowing each ruleset in advance. Alongside `stats`,
   reset value (`impact_reset_penalty`). Every value defaults to the standard
   Ironsworn one, so a ruleset that plays that way writes `"momentum": {}`.
 - `challenge_ranks` is keyed by rank. `progress_ticks` is how many ticks a
-  progress track of that rank gains each time progress is marked.
+  progress track of that rank gains each time progress is marked. It also
+  orders the ranks: the fewer the ticks, the higher the rank, so two ranks of
+  a ruleset can't share a value.
 
 Each special track also says which kind of track it is and what happens when
 it fills: `track_kind` (always `progress` today, and the default) and `on_fill`

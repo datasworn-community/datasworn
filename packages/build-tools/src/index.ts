@@ -20,6 +20,7 @@ export {
 	validateOracleCollection,
 	validateOracleRollable,
 	validateOracleRollableRow,
+	validateChallengeRankOrder,
 	validatePositionRule
 } from './semantic-validators.js'
 export {

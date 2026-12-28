@@ -2645,6 +2645,20 @@ describe('ruleset rules schema', () => {
 		)
 	})
 
+	test('rejects challenge ranks that share a progress_ticks value', async () => {
+		await expect(
+			buildRuleset({
+				...baseRules,
+				challenge_ranks: {
+					troublesome: { label: 'troublesome', progress_ticks: 12 },
+					dangerous: { label: 'dangerous', progress_ticks: 12 }
+				}
+			})
+		).rejects.toThrow(
+			"challenge_ranks.troublesome and challenge_ranks.dangerous both have 12 progress_ticks, so they can't be ordered"
+		)
+	})
+
 	test('rejects a ruleset without momentum', async () => {
 		const { momentum: _momentum, ...rules } = baseRules
 
