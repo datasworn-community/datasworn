@@ -29,11 +29,13 @@ export const SpecialTrackProgressRule = Type.Object(
 			default: 0,
 			description: 'The experience earned for each box filled on this track.'
 		}),
-		experience_per_box_after_rollover: Type.Integer({
-			minimum: 0,
-			description:
-				"The experience earned for each box filled on this track once it has rolled over. Use 0 for a track that doesn't roll over."
-		})
+		experience_per_box_after_rollover: Type.Optional(
+			Type.Integer({
+				minimum: 0,
+				description:
+					"The experience earned for each box filled on this track once it has rolled over. Omitted by a track that doesn't roll over."
+			})
+		)
 	},
 	{
 		$id: 'SpecialTrackProgressRule',
@@ -64,7 +66,10 @@ export const SpecialTrackRule = Type.Object(
 			description:
 				'Which parts this special track has. Each kind carries its own settings in a property of the same name, so check this before reading them.'
 		}),
-		progress: Type.Ref(SpecialTrackProgressRule),
+		progress: Type.Ref(SpecialTrackProgressRule, {
+			description:
+				'The settings of this special track\'s progress track. Required because `track_kind` is `progress`.'
+		}),
 		on_fill: Type.Ref(SpecialTrackFillBehavior, { default: 'stop' }),
 		tags: Type.Optional(Type.Ref(Tags, { releaseStage: 'experimental' }))
 	},

@@ -2440,7 +2440,7 @@ describe('ruleset rules schema', () => {
 		})
 	}
 
-	test('fills momentum with the standard values when the source omits them', async () => {
+	test('fills the standard values that a momentum rule omits', async () => {
 		const result = await buildRuleset(baseRules)
 
 		expect(result.data.rules?.momentum).toEqual({
@@ -2583,10 +2583,11 @@ describe('ruleset rules schema', () => {
 		])
 	})
 
-	test('rejects a ruleset without position', async () => {
+	test('builds a ruleset without position', async () => {
 		const { position: _position, ...rules } = baseRules
+		const result = await buildRuleset(rules)
 
-		await expect(buildRuleset(rules)).rejects.toThrow('source validation failed')
+		expect(result.data.rules).not.toHaveProperty('position')
 	})
 
 	test('rejects position without states', async () => {
@@ -2659,10 +2660,11 @@ describe('ruleset rules schema', () => {
 		)
 	})
 
-	test('rejects a ruleset without momentum', async () => {
+	test('builds a ruleset without momentum', async () => {
 		const { momentum: _momentum, ...rules } = baseRules
+		const result = await buildRuleset(rules)
 
-		await expect(buildRuleset(rules)).rejects.toThrow('source validation failed')
+		expect(result.data.rules).not.toHaveProperty('momentum')
 	})
 
 	test('fills the marking and fill behavior a special track omits', async () => {
@@ -2672,20 +2674,20 @@ describe('ruleset rules schema', () => {
 				bonds: {
 					label: 'bonds',
 					description: 'Bonds with people and communities.',
-					progress: { experience_per_box_after_rollover: 0 }
+					progress: {}
 				}
 			}
 		})
+		const bonds = result.data.rules?.special_tracks?.bonds
 
-		expect(result.data.rules?.special_tracks?.bonds).toMatchObject({
+		expect(bonds).toMatchObject({
 			track_kind: 'progress',
 			on_fill: 'stop',
-			progress: {
-				ticks_per_mark: 1,
-				experience_per_box: 0,
-				experience_per_box_after_rollover: 0
-			}
+			progress: { ticks_per_mark: 1, experience_per_box: 0 }
 		})
+		expect(bonds?.progress).not.toHaveProperty(
+			'experience_per_box_after_rollover'
+		)
 	})
 
 	test('keeps a special track that rolls over and earns experience', async () => {
@@ -2710,7 +2712,7 @@ describe('ruleset rules schema', () => {
 		})
 	})
 
-	test('rejects a special track without experience_per_box_after_rollover', async () => {
+	test('rejects a progress special track without progress settings', async () => {
 		await expect(
 			buildRuleset({
 				...baseRules,

@@ -51,13 +51,18 @@ export const Rules = Type.Object(
 			description:
 				'Describes the types of track that players create during play in this ruleset, like vows, journeys, and clocks.'
 		}),
-		position: Type.Ref(PositionRule, {
-			description:
-				'Describes how much control a player character has over a situation, like initiative (classic Ironsworn) or position (Starforged).'
-		}),
-		momentum: Type.Ref(MomentumRule, {
-			description: 'Describes how momentum works in this ruleset.'
-		}),
+		position: Type.Optional(
+			Type.Ref(PositionRule, {
+				description:
+					"Describes how much control a player character has over a situation, like initiative (classic Ironsworn) or position (Starforged). Omitted by a ruleset that doesn't track it."
+			})
+		),
+		momentum: Type.Optional(
+			Type.Ref(MomentumRule, {
+				description:
+					"Describes how momentum works in this ruleset. Omitted by a ruleset that doesn't use momentum."
+			})
+		),
 		challenge_ranks: Generic.Dictionary(
 			Type.Ref(ChallengeRankRule, { default: undefined }),
 			{

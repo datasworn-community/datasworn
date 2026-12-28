@@ -32,20 +32,23 @@ track is marked and rewarded (`progress`).
 
 This is breaking in two places:
 
-- **Ruleset source data.** A ruleset must write `rules.position`,
-  `rules.momentum`, and `progress.experience_per_box_after_rollover` on each
-  of its special tracks. Expansions need none of them.
-- **Built data and types.** In a built ruleset all of the new fields are
-  present, so `Datasworn.Rules` and `Datasworn.SpecialTrackRule` have new
-  required properties. Code that only reads rules is unaffected. Code that
-  creates these objects by hand, such as test fixtures, no longer compiles
-  until it supplies them.
+- **Source data.** Each special track must have a `progress` block, which may
+  be empty. This applies to rulesets and to expansions that declare special
+  tracks.
+- **Built data and types.** `Datasworn.Rules` has the new required properties
+  `tracks` and `challenge_ranks`, and `Datasworn.SpecialTrackRule` has
+  `track_kind`, `on_fill` and `progress`. Code that only reads rules is
+  unaffected. Code that creates these objects by hand, such as test fixtures,
+  no longer compiles until it supplies them.
 
 **Migration**
 
-Add the required fields to each ruleset's rules. `momentum` may be empty, which
-gives the standard Ironsworn values (minimum -6, maximum 10, reset 2, starting
-value 2, and a penalty of 1 per impact to the maximum and to the reset):
+Add `progress` to each special track. `position` and `momentum` are optional:
+a ruleset that doesn't use one leaves it out, and it is then absent from the
+built rules as well, so check for it before reading. `momentum` may be empty,
+which gives the standard Ironsworn values (minimum -6, maximum 10, reset 2,
+starting value 2, and a penalty of 1 per impact to the maximum and to the
+reset):
 
 ```yaml
 rules:
@@ -80,15 +83,15 @@ value.
 `tracks` and `challenge_ranks` default to `{}`, and the other special track
 fields have defaults (`track_kind: progress`, `on_fill: stop`,
 `progress.ticks_per_mark: 1`, `progress.experience_per_box: 0`), so a ruleset
-can add those when it is ready.
+can add those when it is ready. `progress.experience_per_box_after_rollover`
+has no default: a track that doesn't roll over leaves it out.
 
 `track_kind` is always `progress` today. Read a special track's `progress`
 settings only after checking it, so that code keeps working if other kinds of
 special track are added.
 
-For hand-built `Rules` objects, add `tracks: {}`, `challenge_ranks: {}`,
-`position` and `momentum`, and add `track_kind`, `on_fill` and `progress` to
-each special track.
+For hand-built `Rules` objects, add `tracks: {}` and `challenge_ranks: {}`,
+and add `track_kind`, `on_fill` and `progress` to each special track.
 
 #### Content packages must be rebuilt for the 0.5 schema line
 

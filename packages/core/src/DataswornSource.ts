@@ -4499,13 +4499,13 @@ export interface Rules {
 	 */
 	tracks?: Record<DictKey, TrackRule>;
 	/**
-	 * Describes how much control a player character has over a situation, like initiative (classic Ironsworn) or position (Starforged).
+	 * Describes how much control a player character has over a situation, like initiative (classic Ironsworn) or position (Starforged). Omitted by a ruleset that doesn't track it.
 	 */
-	position: PositionRule;
+	position?: PositionRule;
 	/**
-	 * Describes how momentum works in this ruleset.
+	 * Describes how momentum works in this ruleset. Omitted by a ruleset that doesn't use momentum.
 	 */
-	momentum: MomentumRule;
+	momentum?: MomentumRule;
 	/**
 	 * Describes the challenge ranks of this ruleset, like troublesome or epic, and how quickly a progress track of each rank fills. Ranks are ordered by `progress_ticks`, from the most ticks (the lowest rank) to the fewest (the highest).
 	 * @remarks Deserialize as a dictionary object.
@@ -4702,11 +4702,11 @@ export interface RulesExpansion {
 	 */
 	tracks?: Record<DictKey, TrackRule>;
 	/**
-	 * Describes how much control a player character has over a situation, like initiative (classic Ironsworn) or position (Starforged).
+	 * Describes how much control a player character has over a situation, like initiative (classic Ironsworn) or position (Starforged). Omitted by a ruleset that doesn't track it.
 	 */
 	position?: PositionRule;
 	/**
-	 * Describes how momentum works in this ruleset.
+	 * Describes how momentum works in this ruleset. Omitted by a ruleset that doesn't use momentum.
 	 */
 	momentum?: MomentumRule;
 	/**
@@ -4971,10 +4971,10 @@ export interface SpecialTrackProgressRule {
 	 */
 	experience_per_box?: number;
 	/**
-	 * The experience earned for each box filled on this track once it has rolled over. Use 0 for a track that doesn't roll over.
+	 * The experience earned for each box filled on this track once it has rolled over. Omitted by a track that doesn't roll over.
 	 * @minimum
 	 */
-	experience_per_box_after_rollover: number;
+	experience_per_box_after_rollover?: number;
 }
 
 /**
@@ -5014,6 +5014,9 @@ export interface SpecialTrackRule {
 	 * Which parts this special track has. Each kind carries its own settings in a property of the same name, so check this before reading them.
 	 */
 	track_kind?: "progress";
+	/**
+	 * The settings of this special track's progress track. Required because `track_kind` is `progress`.
+	 */
 	progress: SpecialTrackProgressRule;
 	/**
 	 * @default "stop"

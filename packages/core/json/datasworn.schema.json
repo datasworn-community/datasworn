@@ -9275,8 +9275,6 @@
 				"impacts",
 				"special_tracks",
 				"tracks",
-				"position",
-				"momentum",
 				"challenge_ranks",
 				"tags"
 			],
@@ -9337,11 +9335,11 @@
 					}
 				},
 				"position": {
-					"description": "Describes how much control a player character has over a situation, like initiative (classic Ironsworn) or position (Starforged).",
+					"description": "Describes how much control a player character has over a situation, like initiative (classic Ironsworn) or position (Starforged). Omitted by a ruleset that doesn't track it.",
 					"$ref": "#/definitions/PositionRule"
 				},
 				"momentum": {
-					"description": "Describes how momentum works in this ruleset.",
+					"description": "Describes how momentum works in this ruleset. Omitted by a ruleset that doesn't use momentum.",
 					"$ref": "#/definitions/MomentumRule"
 				},
 				"challenge_ranks": {
@@ -9679,11 +9677,11 @@
 					}
 				},
 				"position": {
-					"description": "Describes how much control a player character has over a situation, like initiative (classic Ironsworn) or position (Starforged).",
+					"description": "Describes how much control a player character has over a situation, like initiative (classic Ironsworn) or position (Starforged). Omitted by a ruleset that doesn't track it.",
 					"$ref": "#/definitions/PositionRule"
 				},
 				"momentum": {
-					"description": "Describes how momentum works in this ruleset.",
+					"description": "Describes how momentum works in this ruleset. Omitted by a ruleset that doesn't use momentum.",
 					"$ref": "#/definitions/MomentumRule"
 				},
 				"challenge_ranks": {
@@ -10391,8 +10389,7 @@
 			"type": "object",
 			"required": [
 				"ticks_per_mark",
-				"experience_per_box",
-				"experience_per_box_after_rollover"
+				"experience_per_box"
 			],
 			"properties": {
 				"ticks_per_mark": {
@@ -10409,7 +10406,7 @@
 				},
 				"experience_per_box_after_rollover": {
 					"minimum": 0,
-					"description": "The experience earned for each box filled on this track once it has rolled over. Use 0 for a track that doesn't roll over.",
+					"description": "The experience earned for each box filled on this track once it has rolled over. Omitted by a track that doesn't roll over.",
 					"type": "integer"
 				}
 			}
@@ -10466,6 +10463,7 @@
 					"type": "string"
 				},
 				"progress": {
+					"description": "The settings of this special track's progress track. Required because `track_kind` is `progress`.",
 					"$ref": "#/definitions/SpecialTrackProgressRule"
 				},
 				"on_fill": {

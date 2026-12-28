@@ -140,11 +140,12 @@ package instead of knowing each ruleset in advance. Alongside `stats`,
 Each special track also says which kind of track it is and what happens when
 it fills: `track_kind` (always `progress` today, and the default) and `on_fill`
 (`stop` or `rollover`, default `stop`). The settings of its progress track are
-under `progress`: `ticks_per_mark` (default `1`), `experience_per_box` (default
-`0`) and `experience_per_box_after_rollover`, which has no default and is `0`
-for a track that doesn't roll over. Check `track_kind` before reading
-`progress`.
+under `progress`, which a `progress` special track must have: `ticks_per_mark`
+(default `1`), `experience_per_box` (default `0`) and
+`experience_per_box_after_rollover`, which a track that doesn't roll over
+leaves out. Check `track_kind` before reading `progress`.
 
-A ruleset must declare `position` and `momentum`; `tracks` and
+`position` and `momentum` are optional: a ruleset that doesn't use one leaves
+it out, and it is then absent from the built rules too. `tracks` and
 `challenge_ranks` are empty when omitted. An expansion may declare any of these
 to add to its ruleset's rules, and needs none of them.
