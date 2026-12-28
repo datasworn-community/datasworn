@@ -87,18 +87,18 @@ describe('@datasworn-community/build-tools', () => {
 						condition_meters: {},
 						impacts: {},
 						special_tracks: {},
-						initiative: {
+						position: {
 							label: 'initiative',
 							states: {
-								has_initiative: { label: 'Has Initiative' },
-								no_initiative: { label: 'No Initiative' },
-								out_of_combat: { label: 'Out of Combat' }
-							}
+								reactive: { label: 'Your foe has initiative' },
+								proactive: { label: 'You have initiative' }
+							},
+							order: ['reactive', 'proactive']
 						},
 						momentum: {},
 						tags: {}
 					}
-				} as DataswornSource.RulesPackage
+				} as unknown as DataswornSource.RulesPackage
 			}
 		)
 
@@ -348,13 +348,13 @@ describe('@datasworn-community/build-tools', () => {
 					condition_meters: {},
 					impacts: {},
 					special_tracks: {},
-					initiative: {
+					position: {
 						label: 'initiative',
 						states: {
-							has_initiative: { label: 'Has Initiative' },
-							no_initiative: { label: 'No Initiative' },
-							out_of_combat: { label: 'Out of Combat' }
-						}
+							reactive: { label: 'Your foe has initiative' },
+							proactive: { label: 'You have initiative' }
+						},
+						order: ['reactive', 'proactive']
 					},
 					momentum: {},
 					tags: {}
@@ -666,15 +666,14 @@ rules:
   condition_meters: {}
   impacts: {}
   special_tracks: {}
-  initiative:
+  position:
     label: initiative
     states:
-      has_initiative:
-        label: Has Initiative
-      no_initiative:
-        label: No Initiative
-      out_of_combat:
-        label: Out of Combat
+      reactive:
+        label: Your foe has initiative
+      proactive:
+        label: You have initiative
+    order: [reactive, proactive]
   momentum: {}
   tags: {}
 `
@@ -723,15 +722,14 @@ rules:
   condition_meters: {}
   impacts: {}
   special_tracks: {}
-  initiative:
+  position:
     label: initiative
     states:
-      has_initiative:
-        label: Has Initiative
-      no_initiative:
-        label: No Initiative
-      out_of_combat:
-        label: Out of Combat
+      reactive:
+        label: Your foe has initiative
+      proactive:
+        label: You have initiative
+    order: [reactive, proactive]
   momentum: {}
   tags: {}
 oracles:
@@ -826,13 +824,13 @@ async function writeMinimalRuleset(
 				condition_meters: {},
 				impacts: {},
 				special_tracks: {},
-				initiative: {
+				position: {
 					label: 'initiative',
 					states: {
-						has_initiative: { label: 'Has Initiative' },
-						no_initiative: { label: 'No Initiative' },
-						out_of_combat: { label: 'Out of Combat' }
-					}
+						reactive: { label: 'Your foe has initiative' },
+						proactive: { label: 'You have initiative' }
+					},
+					order: ['reactive', 'proactive']
 				},
 				momentum: {},
 				tags: {}
@@ -867,13 +865,13 @@ function inMemoryRuleset(
 			condition_meters: {},
 			impacts: {},
 			special_tracks: {},
-			initiative: {
+			position: {
 				label: 'initiative',
 				states: {
-					has_initiative: { label: 'Has Initiative' },
-					no_initiative: { label: 'No Initiative' },
-					out_of_combat: { label: 'Out of Combat' }
-				}
+					reactive: { label: 'Your foe has initiative' },
+					proactive: { label: 'You have initiative' }
+				},
+				order: ['reactive', 'proactive']
 			},
 			momentum: {},
 			tags: {}
@@ -2411,20 +2409,20 @@ describe('expansion_dependencies checks', () => {
 })
 
 describe('ruleset rules schema', () => {
-	const initiative = {
+	const position = {
 		label: 'position',
 		states: {
-			has_initiative: { label: 'In Control' },
-			no_initiative: { label: 'In a Bad Spot' },
-			out_of_combat: { label: 'Out of Combat' }
-		}
+			reactive: { label: 'In a Bad Spot' },
+			proactive: { label: 'In Control' }
+		},
+		order: ['reactive', 'proactive']
 	}
 	const baseRules = {
 		stats: {},
 		condition_meters: {},
 		impacts: {},
 		special_tracks: {},
-		initiative,
+		position,
 		momentum: {},
 		tags: {}
 	}
@@ -2537,18 +2535,114 @@ describe('ruleset rules schema', () => {
 		).rejects.toThrow('source validation failed')
 	})
 
-	test('rejects a ruleset without initiative', async () => {
-		const { initiative: _initiative, ...rules } = baseRules
+	test('keeps the position states and order a ruleset declares', async () => {
+		const threeStates = {
+			label: 'position',
+			states: {
+				reactive: {
+					label: 'Desperate',
+					description: 'You are reacting rather than acting on your own terms.'
+				},
+				neutral: { label: 'Pressured' },
+				proactive: { label: 'Favored' }
+			},
+			order: ['reactive', 'neutral', 'proactive'],
+			starting_state: 'neutral'
+		}
+		const result = await buildRuleset({ ...baseRules, position: threeStates })
+
+		expect(result.data.rules?.position).toEqual(threeStates)
+	})
+
+	test('leaves starting_state out when a ruleset has none', async () => {
+		const result = await buildRuleset(baseRules)
+
+		expect(result.data.rules?.position).toEqual(position)
+	})
+
+	test('accepts state keys outside the shared convention', async () => {
+		const result = await buildRuleset({
+			...baseRules,
+			position: {
+				label: 'footing',
+				states: {
+					cornered: { label: 'Cornered' },
+					steady: { label: 'Steady' },
+					dominant: { label: 'Dominant' },
+					unstoppable: { label: 'Unstoppable' }
+				},
+				order: ['cornered', 'steady', 'dominant', 'unstoppable']
+			}
+		})
+
+		expect(result.data.rules?.position?.order).toEqual([
+			'cornered',
+			'steady',
+			'dominant',
+			'unstoppable'
+		])
+	})
+
+	test('rejects a ruleset without position', async () => {
+		const { position: _position, ...rules } = baseRules
 
 		await expect(buildRuleset(rules)).rejects.toThrow('source validation failed')
 	})
 
-	test('rejects initiative that leaves out a state', async () => {
-		const { out_of_combat: _outOfCombat, ...states } = initiative.states
+	test('rejects position without states', async () => {
+		await expect(
+			buildRuleset({
+				...baseRules,
+				position: { label: 'position', states: {}, order: ['reactive'] }
+			})
+		).rejects.toThrow('source validation failed')
+	})
+
+	test('rejects position without an order', async () => {
+		const { order: _order, ...unordered } = position
 
 		await expect(
-			buildRuleset({ ...baseRules, initiative: { ...initiative, states } })
+			buildRuleset({ ...baseRules, position: unordered })
 		).rejects.toThrow('source validation failed')
+	})
+
+	test('rejects an order that lists a state twice', async () => {
+		await expect(
+			buildRuleset({
+				...baseRules,
+				position: { ...position, order: ['reactive', 'proactive', 'reactive'] }
+			})
+		).rejects.toThrow('source validation failed')
+	})
+
+	test('rejects an order that leaves out a state', async () => {
+		await expect(
+			buildRuleset({ ...baseRules, position: { ...position, order: ['reactive'] } })
+		).rejects.toThrow(
+			'position.order leaves out proactive, which position.states declares'
+		)
+	})
+
+	test('rejects an order that names an undeclared state', async () => {
+		await expect(
+			buildRuleset({
+				...baseRules,
+				position: { ...position, order: ['reactive', 'neutral', 'proactive'] }
+			})
+		).rejects.toThrow(
+			"position.order lists neutral, which position.states doesn't declare"
+		)
+	})
+
+	test('rejects a starting state that is not declared', async () => {
+		await expect(
+			buildRuleset({
+				...baseRules,
+				position: { ...position, starting_state: 'neutral' }
+			})
+		).rejects.toThrow(
+			"position.starting_state is neutral, which position.states doesn't declare"
+		)
 	})
 
 	test('rejects a ruleset without momentum', async () => {
@@ -2642,7 +2736,7 @@ describe('ruleset rules schema', () => {
 				completion_moves: []
 			}
 		})
-		expect(result.data.rules).not.toHaveProperty('initiative')
+		expect(result.data.rules).not.toHaveProperty('position')
 		expect(result.data.rules).not.toHaveProperty('momentum')
 	})
 })

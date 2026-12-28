@@ -19,7 +19,8 @@ export {
 	validateDiceRange,
 	validateOracleCollection,
 	validateOracleRollable,
-	validateOracleRollableRow
+	validateOracleRollableRow,
+	validatePositionRule
 } from './semantic-validators.js'
 export {
 	declaredExpansionDependencies,

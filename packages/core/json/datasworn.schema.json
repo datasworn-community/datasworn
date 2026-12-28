@@ -5715,67 +5715,6 @@
 				}
 			}
 		},
-		"InitiativeRule": {
-			"title": "InitiativeRule",
-			"description": "Describes what this ruleset calls a player character's combat position and each of its states. It names them only: which moves depend on a state is not described.",
-			"type": "object",
-			"required": [
-				"label",
-				"states"
-			],
-			"properties": {
-				"label": {
-					"description": "A label for the combat position mechanic as a whole.",
-					"examples": [
-						"initiative",
-						"position"
-					],
-					"$ref": "#/definitions/Label"
-				},
-				"states": {
-					"description": "The states that a player character may be in.",
-					"type": "object",
-					"required": [
-						"has_initiative",
-						"no_initiative",
-						"out_of_combat"
-					],
-					"properties": {
-						"has_initiative": {
-							"description": "The player character has the upper hand, e.g. \"Has Initiative\" (classic Ironsworn) or \"In Control\" (Starforged).",
-							"$ref": "#/definitions/InitiativeState"
-						},
-						"no_initiative": {
-							"description": "The player character is on the back foot, e.g. \"No Initiative\" (classic Ironsworn) or \"In a Bad Spot\" (Starforged).",
-							"$ref": "#/definitions/InitiativeState"
-						},
-						"out_of_combat": {
-							"description": "The player character is not in a fight.",
-							"$ref": "#/definitions/InitiativeState"
-						}
-					}
-				}
-			}
-		},
-		"InitiativeState": {
-			"title": "InitiativeState",
-			"description": "Describes one state of a player character's combat position.",
-			"type": "object",
-			"required": [
-				"label"
-			],
-			"properties": {
-				"label": {
-					"description": "A label for this state.",
-					"examples": [
-						"In Control",
-						"In a Bad Spot",
-						"Out of Combat"
-					],
-					"$ref": "#/definitions/Label"
-				}
-			}
-		},
 		"Label": {
 			"title": "Label",
 			"description": "A localized, player-facing name or label, formatted as plain text. In some contexts it may be undesirable to render this text, but it should always be exposed to assistive technology (e.g. with `aria-label` in HTML).",
@@ -8971,6 +8910,93 @@
 				"common_noun_as_proper_noun"
 			]
 		},
+		"PositionRule": {
+			"title": "PositionRule",
+			"description": "Describes how much control a player character has over a situation: what this ruleset calls the mechanic, like initiative (classic Ironsworn) or position (Starforged), and the states it has. It names the states only: which moves depend on a state or change it is not described.",
+			"type": "object",
+			"required": [
+				"label",
+				"states",
+				"order"
+			],
+			"properties": {
+				"label": {
+					"description": "A label for the mechanic as a whole.",
+					"examples": [
+						"initiative",
+						"position"
+					],
+					"$ref": "#/definitions/Label"
+				},
+				"states": {
+					"remarks": "Deserialize as a dictionary object.",
+					"minProperties": 1,
+					"description": "The states that a player character may be in. See PositionStateKey for the keys that rulesets share by convention.",
+					"type": "object",
+					"patternProperties": {
+						"^[a-z][a-z0-9_]*$": {
+							"$ref": "#/definitions/PositionState"
+						}
+					}
+				},
+				"order": {
+					"minItems": 1,
+					"uniqueItems": true,
+					"examples": [
+						[
+							"reactive",
+							"proactive"
+						],
+						[
+							"reactive",
+							"neutral",
+							"proactive"
+						]
+					],
+					"description": "The key of every state, from the least favorable to the player character to the most favorable. Gaining position moves one state later in this list, and losing position moves one state earlier.",
+					"type": "array",
+					"items": {
+						"$ref": "#/definitions/PositionStateKey"
+					}
+				},
+				"starting_state": {
+					"description": "The state that a new player character begins in. When this is set, a player character always has a position. When it is omitted, a player character has a position only while it matters, such as during a fight.",
+					"$ref": "#/definitions/PositionStateKey"
+				}
+			}
+		},
+		"PositionState": {
+			"title": "PositionState",
+			"description": "Describes one state of a player character's position.",
+			"type": "object",
+			"required": [
+				"label"
+			],
+			"properties": {
+				"label": {
+					"description": "A label for this state.",
+					"examples": [
+						"In Control",
+						"In a Bad Spot"
+					],
+					"$ref": "#/definitions/Label"
+				},
+				"description": {
+					"description": "A description of this state.",
+					"$ref": "#/definitions/MarkdownString"
+				}
+			}
+		},
+		"PositionStateKey": {
+			"title": "PositionStateKey",
+			"examples": [
+				"reactive",
+				"neutral",
+				"proactive"
+			],
+			"description": "A state of a player character's position: a key of the ruleset's `rules.position.states`.\n\nBy convention, rulesets share these keys for states that mean the same thing, so that the states of different rulesets line up:\n  * `reactive`: the character is forced to react, e.g. \"your foe has initiative\" (classic Ironsworn) or \"in a bad spot\" (Starforged).\n  * `proactive`: the character acts on their own terms, e.g. \"you have initiative\" (classic Ironsworn) or \"in control\" (Starforged).\n  * `neutral`: a state between the two, for rulesets that have one.\n\nA ruleset may use other keys for states that have no such counterpart.",
+			"$ref": "#/definitions/DictKey"
+		},
 		"ProgressRollMethod": {
 			"title": "ProgressRollMethod",
 			"description": "  - `miss`: An automatic miss.\n  - `weak_hit`: An automatic weak hit.\n  - `strong_hit`: An automatic strong hit.\n  - `progress_roll`: Make a progress roll on a progress track associated with this move.",
@@ -9249,7 +9275,7 @@
 				"impacts",
 				"special_tracks",
 				"tracks",
-				"initiative",
+				"position",
 				"momentum",
 				"challenge_ranks",
 				"tags"
@@ -9310,9 +9336,9 @@
 						}
 					}
 				},
-				"initiative": {
-					"description": "Describes what this ruleset calls a player character's combat position and its states.",
-					"$ref": "#/definitions/InitiativeRule"
+				"position": {
+					"description": "Describes how much control a player character has over a situation, like initiative (classic Ironsworn) or position (Starforged).",
+					"$ref": "#/definitions/PositionRule"
 				},
 				"momentum": {
 					"description": "Describes how momentum works in this ruleset.",
@@ -9652,9 +9678,9 @@
 						}
 					}
 				},
-				"initiative": {
-					"description": "Describes what this ruleset calls a player character's combat position and its states.",
-					"$ref": "#/definitions/InitiativeRule"
+				"position": {
+					"description": "Describes how much control a player character has over a situation, like initiative (classic Ironsworn) or position (Starforged).",
+					"$ref": "#/definitions/PositionRule"
 				},
 				"momentum": {
 					"description": "Describes how momentum works in this ruleset.",

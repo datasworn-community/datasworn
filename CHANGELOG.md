@@ -23,16 +23,16 @@ Schema version `0.5.0`.
 
 ### Breaking changes
 
-#### Rulesets describe initiative, momentum and special track behavior ([#64](https://github.com/datasworn-community/datasworn/pull/64))
+#### Rulesets describe position, momentum and special track behavior ([#64](https://github.com/datasworn-community/datasworn/pull/64))
 
-`rules` has four new fields: `tracks`, `initiative`, `momentum` and
+`rules` has four new fields: `tracks`, `position`, `momentum` and
 `challenge_ranks`. Each special track also says how it is marked and what
 happens when it fills, with `ticks_per_mark`, `on_fill`, `experience_per_box`
 and `experience_per_box_after_rollover`.
 
 This is breaking in two places:
 
-- **Ruleset source data.** A ruleset must write `rules.initiative`,
+- **Ruleset source data.** A ruleset must write `rules.position`,
   `rules.momentum`, and `experience_per_box_after_rollover` on each of its
   special tracks. Expansions need none of them.
 - **Built data and types.** In a built ruleset all of the new fields are
@@ -49,12 +49,12 @@ value 2, and a penalty of 1 per impact to the maximum and to the reset):
 
 ```yaml
 rules:
-  initiative:
+  position:
     label: initiative
     states:
-      has_initiative: { label: Has Initiative }
-      no_initiative: { label: No Initiative }
-      out_of_combat: { label: Out of Combat }
+      reactive: { label: Your foe has initiative }
+      proactive: { label: You have initiative }
+    order: [reactive, proactive]
   momentum: {}
   special_tracks:
     quests_legacy:
@@ -64,12 +64,20 @@ rules:
       experience_per_box_after_rollover: 1
 ```
 
+`position` describes how much control a character has over a situation
+(initiative in classic Ironsworn, position in Starforged). `order` lists every
+state key from least to most favorable. Add `starting_state` if a character
+always has a position. Any state keys are valid; using `reactive`, `proactive`
+and, where there is one, `neutral` lets the states of different rulesets line
+up. The build fails if `order` doesn't name each state exactly once, or if
+`starting_state` isn't one of them.
+
 `tracks` and `challenge_ranks` default to `{}`, and the other special track
 fields have defaults (`ticks_per_mark: 1`, `on_fill: stop`,
 `experience_per_box: 0`), so a ruleset can add those when it is ready.
 
 For hand-built `Rules` objects, add `tracks: {}`, `challenge_ranks: {}`,
-`initiative` and `momentum`, and add the four new fields to each special track.
+`position` and `momentum`, and add the four new fields to each special track.
 
 #### Content packages must be rebuilt for the 0.5 schema line
 

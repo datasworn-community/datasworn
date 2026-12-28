@@ -94,13 +94,13 @@ package instead of knowing each ruleset in advance. Alongside `stats`,
       "vow": { "label": "vow", "track_kind": "progress", "rollable": true },
       "clock": { "label": "clock", "track_kind": "clock", "segment_options": [4, 6, 8, 10] }
     },
-    "initiative": {
+    "position": {
       "label": "position",
       "states": {
-        "has_initiative": { "label": "In Control" },
-        "no_initiative": { "label": "In a Bad Spot" },
-        "out_of_combat": { "label": "Out of Combat" }
-      }
+        "reactive": { "label": "In a Bad Spot" },
+        "proactive": { "label": "In Control" }
+      },
+      "order": ["reactive", "proactive"]
     },
     "momentum": { "min": -6, "max": 10, "default_reset": 2, "starting_value": 2 },
     "challenge_ranks": {
@@ -115,8 +115,19 @@ package instead of knowing each ruleset in advance. Alongside `stats`,
   `track_kind` is `progress`, `clock` or `hybrid` (a progress track paired with
   a clock). `rollable`, `segment_options` and `completion_moves` default to
   `false`, `[]` and `[]`.
-- `initiative` names the combat position mechanic and its three states. It
-  names them only; it doesn't say which moves depend on a state.
+- `position` describes how much control a character has over a situation:
+  initiative in classic Ironsworn, position in Starforged. `states` is a
+  dictionary of the states, each with a `label` and an optional `description`.
+  `order` lists every state key from least to most favorable, so gaining
+  position moves one state later and losing it one earlier. `starting_state` is
+  optional: with it, a character always has a position and begins there; without
+  it, a character has a position only while it matters, such as during a fight.
+  It names the states only; it doesn't say which moves depend on them.
+
+  A ruleset may use any state keys. By convention rulesets share `reactive`
+  (forced to react), `proactive` (acting on your own terms) and, where there is
+  one, `neutral`, so that the states of different rulesets line up and can be
+  merged by key.
 - `momentum` gives momentum's range, its starting and reset values, and how
   much each marked impact lowers its maximum (`impact_max_penalty`) and its
   reset value (`impact_reset_penalty`). Every value defaults to the standard
@@ -130,6 +141,6 @@ Each special track also says how it is marked and what happens when it fills:
 `experience_per_box_after_rollover`, which has no default and is `0` for a
 track that doesn't roll over.
 
-A ruleset must declare `initiative` and `momentum`; `tracks` and
+A ruleset must declare `position` and `momentum`; `tracks` and
 `challenge_ranks` are empty when omitted. An expansion may declare any of these
 to add to its ruleset's rules, and needs none of them.

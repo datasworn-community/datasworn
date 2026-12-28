@@ -9,7 +9,7 @@ import {
 	applyConfiguredExpansionDependencies,
 	type ExpansionDependencyConfig
 } from './expansion-dependencies.js'
-import { Validators } from './semantic-validators.js'
+import { Validators, validatePositionRule } from './semantic-validators.js'
 import type { DataswornValidators, SchemaValidator } from './validators.js'
 
 type JsonObject = Record<string, unknown>
@@ -138,6 +138,13 @@ export function assembleRulesPackage<
 	if (!validators.output(data))
 		throw new Error('Datasworn schema validation failed')
 	validateSemantics(index)
+	if (data.rules?.position != null) {
+		try {
+			validatePositionRule(data.rules.position)
+		} catch (error) {
+			throw new Error(`<${expected.id}> ${String(error)}`)
+		}
+	}
 
 	return { data, index }
 }

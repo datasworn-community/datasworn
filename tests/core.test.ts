@@ -56,13 +56,13 @@ describe('@datasworn-community/core', () => {
 				impacts: {},
 				special_tracks: {},
 				tracks: {},
-				initiative: {
+				position: {
 					label: 'position',
 					states: {
-						has_initiative: { label: 'In Control' },
-						no_initiative: { label: 'In a Bad Spot' },
-						out_of_combat: { label: 'Out of Combat' }
-					}
+						reactive: { label: 'In a Bad Spot' },
+						proactive: { label: 'In Control' }
+					},
+					order: ['reactive', 'proactive']
 				},
 				momentum: {
 					min: -6,

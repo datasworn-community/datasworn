@@ -3,8 +3,8 @@ import * as Generic from './Generic.js'
 import { ChallengeRankRule } from './rules/ChallengeRankRule.js'
 import { ConditionMeterRule } from './rules/ConditionMeterRule.js'
 import { ImpactCategory } from './rules/ImpactRule.js'
-import { InitiativeRule } from './rules/InitiativeRule.js'
 import { MomentumRule } from './rules/MomentumRule.js'
+import { PositionRule } from './rules/PositionRule.js'
 import { SpecialTrackRule } from './rules/SpecialTrackRule.js'
 import { StatRule } from './rules/StatRule.js'
 import { TagRule } from './rules/TagRule.js'
@@ -13,8 +13,8 @@ import { TrackRule } from './rules/TrackRule.js'
 export * from './rules/ChallengeRankRule.js'
 export * from './rules/ConditionMeterRule.js'
 export * from './rules/ImpactRule.js'
-export * from './rules/InitiativeRule.js'
 export * from './rules/MomentumRule.js'
+export * from './rules/PositionRule.js'
 export * from './rules/SpecialTrackRule.js'
 export * from './rules/StatRule.js'
 export * from './rules/TagRule.js'
@@ -51,9 +51,9 @@ export const Rules = Type.Object(
 			description:
 				'Describes the types of track that players create during play in this ruleset, like vows, journeys, and clocks.'
 		}),
-		initiative: Type.Ref(InitiativeRule, {
+		position: Type.Ref(PositionRule, {
 			description:
-				"Describes what this ruleset calls a player character's combat position and its states."
+				'Describes how much control a player character has over a situation, like initiative (classic Ironsworn) or position (Starforged).'
 		}),
 		momentum: Type.Ref(MomentumRule, {
 			description: 'Describes how momentum works in this ruleset.'

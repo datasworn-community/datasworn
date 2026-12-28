@@ -2522,48 +2522,6 @@ export interface ImpactRule {
 }
 
 /**
- * Describes what this ruleset calls a player character's combat position and each of its states. It names them only: which moves depend on a state is not described.
- */
-export interface InitiativeRule {
-	/**
-	 * A label for the combat position mechanic as a whole.
-	 * @example "initiative"
-	 * @example "position"
-	 */
-	label: Label;
-	/**
-	 * The states that a player character may be in.
-	 */
-	states: {
-		/**
-		 * The player character has the upper hand, e.g. "Has Initiative" (classic Ironsworn) or "In Control" (Starforged).
-		 */
-		has_initiative: InitiativeState;
-		/**
-		 * The player character is on the back foot, e.g. "No Initiative" (classic Ironsworn) or "In a Bad Spot" (Starforged).
-		 */
-		no_initiative: InitiativeState;
-		/**
-		 * The player character is not in a fight.
-		 */
-		out_of_combat: InitiativeState;
-	};
-}
-
-/**
- * Describes one state of a player character's combat position.
- */
-export interface InitiativeState {
-	/**
-	 * A label for this state.
-	 * @example "In Control"
-	 * @example "In a Bad Spot"
-	 * @example "Out of Combat"
-	 */
-	label: Label;
-}
-
-/**
  * A localized, player-facing name or label, formatted as plain text. In some contexts it may be undesirable to render this text, but it should always be exposed to assistive technology (e.g. with `aria-label` in HTML).
  * @i18n
  */
@@ -4318,6 +4276,64 @@ export type PageNumber = number
 export type PartOfSpeech = "common_noun" | "proper_noun" | "adjunct_common_noun" | "adjunct_proper_noun" | "verb" | "gerund" | "adjective" | "attributive_verb" | "adjective_as_proper_noun" | "common_noun_as_proper_noun"
 
 /**
+ * Describes how much control a player character has over a situation: what this ruleset calls the mechanic, like initiative (classic Ironsworn) or position (Starforged), and the states it has. It names the states only: which moves depend on a state or change it is not described.
+ */
+export interface PositionRule {
+	/**
+	 * A label for the mechanic as a whole.
+	 * @example "initiative"
+	 * @example "position"
+	 */
+	label: Label;
+	/**
+	 * The states that a player character may be in. See PositionStateKey for the keys that rulesets share by convention.
+	 * @remarks Deserialize as a dictionary object.
+	 */
+	states: Record<DictKey, PositionState>;
+	/**
+	 * The key of every state, from the least favorable to the player character to the most favorable. Gaining position moves one state later in this list, and losing position moves one state earlier.
+	 * @example [ "reactive", "proactive" ]
+	 * @example [ "reactive", "neutral", "proactive" ]
+	 */
+	order: PositionStateKey[];
+	/**
+	 * The state that a new player character begins in. When this is set, a player character always has a position. When it is omitted, a player character has a position only while it matters, such as during a fight.
+	 */
+	starting_state?: PositionStateKey;
+}
+
+/**
+ * Describes one state of a player character's position.
+ */
+export interface PositionState {
+	/**
+	 * A label for this state.
+	 * @example "In Control"
+	 * @example "In a Bad Spot"
+	 */
+	label: Label;
+	/**
+	 * A description of this state.
+	 */
+	description?: MarkdownString;
+}
+
+/**
+ * A state of a player character's position: a key of the ruleset's `rules.position.states`.
+ * 
+ * By convention, rulesets share these keys for states that mean the same thing, so that the states of different rulesets line up:
+ *   * `reactive`: the character is forced to react, e.g. "your foe has initiative" (classic Ironsworn) or "in a bad spot" (Starforged).
+ *   * `proactive`: the character acts on their own terms, e.g. "you have initiative" (classic Ironsworn) or "in control" (Starforged).
+ *   * `neutral`: a state between the two, for rulesets that have one.
+ * 
+ * A ruleset may use other keys for states that have no such counterpart.
+ * @example "reactive"
+ * @example "neutral"
+ * @example "proactive"
+ */
+export type PositionStateKey = DictKey
+
+/**
  *   - `miss`: An automatic miss.
  *   - `weak_hit`: An automatic weak hit.
  *   - `strong_hit`: An automatic strong hit.
@@ -4469,9 +4485,9 @@ export interface Rules {
 	 */
 	tracks: Record<DictKey, TrackRule>;
 	/**
-	 * Describes what this ruleset calls a player character's combat position and its states.
+	 * Describes how much control a player character has over a situation, like initiative (classic Ironsworn) or position (Starforged).
 	 */
-	initiative: InitiativeRule;
+	position: PositionRule;
 	/**
 	 * Describes how momentum works in this ruleset.
 	 */
@@ -4672,9 +4688,9 @@ export interface RulesExpansion {
 	 */
 	tracks?: Record<DictKey, TrackRule>;
 	/**
-	 * Describes what this ruleset calls a player character's combat position and its states.
+	 * Describes how much control a player character has over a situation, like initiative (classic Ironsworn) or position (Starforged).
 	 */
-	initiative?: InitiativeRule;
+	position?: PositionRule;
 	/**
 	 * Describes how momentum works in this ruleset.
 	 */
