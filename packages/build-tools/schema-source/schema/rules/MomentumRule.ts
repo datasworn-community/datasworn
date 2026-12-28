@@ -1,7 +1,13 @@
 import { type Static, Type } from '@sinclair/typebox'
+import { Label } from '../common/Text.js'
 
 export const MomentumRule = Type.Object(
 	{
+		label: Type.Ref(Label, {
+			default: 'momentum',
+			examples: ['momentum', 'focus'],
+			description: 'What this ruleset calls momentum.'
+		}),
 		min: Type.Integer({
 			default: -6,
 			description: 'The lowest value that momentum can have.'

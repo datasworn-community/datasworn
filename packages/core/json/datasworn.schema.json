@@ -5768,6 +5768,7 @@
 			"description": "Describes the range of a player character's momentum, where it starts and resets, and how marked impacts change it.",
 			"type": "object",
 			"required": [
+				"label",
 				"min",
 				"max",
 				"default_reset",
@@ -5776,6 +5777,15 @@
 				"impact_reset_penalty"
 			],
 			"properties": {
+				"label": {
+					"default": "momentum",
+					"examples": [
+						"momentum",
+						"focus"
+					],
+					"description": "What this ruleset calls momentum.",
+					"$ref": "#/definitions/Label"
+				},
 				"min": {
 					"default": -6,
 					"description": "The lowest value that momentum can have.",

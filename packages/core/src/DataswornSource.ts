@@ -2594,6 +2594,13 @@ export type MarkdownTemplateString = string
  */
 export interface MomentumRule {
 	/**
+	 * What this ruleset calls momentum.
+	 * @example "momentum"
+	 * @example "focus"
+	 * @default "momentum"
+	 */
+	label?: Label;
+	/**
 	 * The lowest value that momentum can have.
 	 * @default -6
 	 */

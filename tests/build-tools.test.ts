@@ -2445,6 +2445,7 @@ describe('ruleset rules schema', () => {
 		const result = await buildRuleset(baseRules)
 
 		expect(result.data.rules?.momentum).toEqual({
+			label: 'momentum',
 			min: -6,
 			max: 10,
 			default_reset: 2,
@@ -2457,10 +2458,11 @@ describe('ruleset rules schema', () => {
 	test('keeps the momentum values a ruleset declares', async () => {
 		const result = await buildRuleset({
 			...baseRules,
-			momentum: { min: -4, max: 8, impact_reset_penalty: 2 }
+			momentum: { label: 'focus', min: -4, max: 8, impact_reset_penalty: 2 }
 		})
 
 		expect(result.data.rules?.momentum).toEqual({
+			label: 'focus',
 			min: -4,
 			max: 8,
 			default_reset: 2,

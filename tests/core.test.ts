@@ -65,6 +65,7 @@ describe('@datasworn-community/core', () => {
 					order: ['reactive', 'proactive']
 				},
 				momentum: {
+					label: 'momentum',
 					min: -6,
 					max: 10,
 					default_reset: 2,

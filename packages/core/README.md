@@ -135,7 +135,8 @@ package instead of knowing each ruleset in advance. Alongside `stats`,
   (forced to react), `proactive` (acting on your own terms) and, where there is
   one, `neutral`, so that the states of different rulesets line up and can be
   merged by key.
-- `momentum` gives momentum's range, its starting and reset values, and how
+- `momentum` gives what the ruleset calls momentum (`label`, default
+  `momentum`), its range, its starting and reset values, and how
   much each marked impact lowers its maximum (`impact_max_penalty`) and its
   reset value (`impact_reset_penalty`). Every value defaults to the standard
   Ironsworn one, so a ruleset that plays that way writes `"momentum": {}`.
