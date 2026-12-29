@@ -14,6 +14,7 @@ import {
 	extractIdRefs,
 	RulesPackageBuilder,
 	validateChallengeRanks,
+	validateTrackTypes,
 	validateDiceRange,
 	validateOracleCollection,
 	validateOracleRollable,
@@ -3054,10 +3055,25 @@ describe('progress move track_type', () => {
 		}
 	})
 
-	async function buildMove(move: Record<string, unknown>) {
+	const vowTrack = { vow: { label: 'vow', track_kind: 'progress' } }
+
+	async function buildMove(
+		move: Record<string, unknown>,
+		tracks: Record<string, unknown> = vowTrack
+	) {
 		const workDir = await mkdtemp(path.join(tmpdir(), 'datasworn-build-'))
 		const sourceDir = path.join(workDir, 'source')
-		await writeMinimalRuleset(sourceDir, 'fixture', { moves: moves(move) })
+		await writeMinimalRuleset(sourceDir, 'fixture', {
+			moves: moves(move),
+			rules: {
+				stats: {},
+				condition_meters: {},
+				impacts: {},
+				special_tracks: {},
+				tracks,
+				tags: {}
+			}
+		})
 
 		const result = await buildRulesPackage({
 			id: 'fixture',
@@ -3083,5 +3099,49 @@ describe('progress move track_type', () => {
 		await expect(buildMove({ track_type: 'Iron Vow' })).rejects.toThrow(
 			'source validation failed'
 		)
+	})
+
+	test('rejects a track type the ruleset does not declare', async () => {
+		await expect(buildMove({ track_type: 'journey' })).rejects.toThrow(
+			'1 track type(s) not found in rules.tracks'
+		)
+	})
+
+	const expansionMove = {
+		_id: 'fixture',
+		type: 'expansion',
+		ruleset: 'base',
+		moves: {
+			quest: {
+				_id: 'move_category:fixture/quest',
+				contents: {
+					reach_a_milestone: {
+						_id: 'move:fixture/quest/reach_a_milestone',
+						track_type: 'vow'
+					}
+				}
+			}
+		}
+	} as unknown as Datasworn.RulesPackage
+
+	test("accepts a track type that an expansion's ruleset declares", () => {
+		const base = {
+			_id: 'base',
+			type: 'ruleset',
+			rules: { tracks: vowTrack }
+		} as unknown as Datasworn.RulesPackage
+
+		expect(
+			validateTrackTypes(expansionMove, { fixture: expansionMove, base })
+		).toEqual({ errors: [], warnings: [] })
+	})
+
+	test("warns when an expansion's ruleset isn't loaded", () => {
+		const report = validateTrackTypes(expansionMove, { fixture: expansionMove })
+
+		expect(report.errors).toEqual([])
+		expect(report.warnings).toEqual([
+			"fixture: can't check 1 track type(s) because the ruleset base isn't loaded:\n  move:fixture/quest/reach_a_milestone: vow"
+		])
 	})
 })

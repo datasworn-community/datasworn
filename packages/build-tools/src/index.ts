@@ -27,6 +27,7 @@ export {
 	validateChallengeRanks,
 	type ChallengeRankReport
 } from './challenge-ranks.js'
+export { validateTrackTypes, type TrackTypeReport } from './track-types.js'
 export {
 	declaredExpansionDependencies,
 	validateExpansionDependencies,
