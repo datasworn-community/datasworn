@@ -11,6 +11,8 @@ import {
 	assembleRulesPackage,
 	type NamedRulesPackageSource
 } from '../in-memory-rules-package-builder.js'
+import { validateChallengeRanks } from '../challenge-ranks.js'
+import { validateTrackTypes } from '../track-types.js'
 import {
 	validateExpansionDependencies,
 	withoutMissingOptionalTargets
@@ -189,10 +191,32 @@ export async function buildRulesPackage(
 	if (dependencyReport.errors.length > 0)
 		throw new Error(dependencyReport.errors.join('\n'))
 
+	const challengeRankReport = shouldValidateIdRefs
+		? validateChallengeRanks(data, tree)
+		: { errors: [], warnings: [] }
+	if (challengeRankReport.errors.length > 0)
+		throw new Error(challengeRankReport.errors.join('\n'))
+
+	const trackTypeReport = shouldValidateIdRefs
+		? validateTrackTypes(data, tree)
+		: { errors: [], warnings: [] }
+	if (trackTypeReport.errors.length > 0)
+		throw new Error(trackTypeReport.errors.join('\n'))
+
 	const packageOutDir = path.join(outDir, normalizedConfig.id)
 	const outFile = path.join(packageOutDir, `${normalizedConfig.id}.json`)
 	await mkdir(packageOutDir, { recursive: true })
 	await writeFile(outFile, `${JSON.stringify(sortValue(data), undefined, 2)}\n`)
 
-	return { data, files, outFile, idRefs, warnings: dependencyReport.warnings }
+	return {
+		data,
+		files,
+		outFile,
+		idRefs,
+		warnings: [
+			...dependencyReport.warnings,
+			...challengeRankReport.warnings,
+			...trackTypeReport.warnings
+		]
+	}
 }

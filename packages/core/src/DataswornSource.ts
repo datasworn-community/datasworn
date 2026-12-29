@@ -8,7 +8,7 @@ export type SourceRoot = RulesPackage | (Asset | Npc | Move | OracleRollable | D
 	 * /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\+([0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*))?$/
 	 * ```
 	 */
-	datasworn_version: "0.4.0";
+	datasworn_version: "0.5.0";
 	ruleset: RulesetId;
 })
 
@@ -786,8 +786,45 @@ export interface AuthorInfo {
  *   - `3`: Formidable
  *   - `4`: Extreme
  *   - `5`: Epic
+ * @remarks Deprecated in favor of ChallengeRankKey, a key of the ruleset's `rules.challenge_ranks`.
+ * @deprecated
  */
 export type ChallengeRank = 1 | 2 | 3 | 4 | 5
+
+/**
+ * A challenge rank specified by the ruleset: a key of the ruleset's `rules.challenge_ranks`.
+ * @example "troublesome"
+ * @example "dangerous"
+ * @example "formidable"
+ * @example "extreme"
+ * @example "epic"
+ */
+export type ChallengeRankKey = DictKey
+
+/**
+ * Describes a challenge rank: how difficult a challenge is, and so how quickly its progress track fills.
+ */
+export interface ChallengeRankRule {
+	/**
+	 * A label for this challenge rank.
+	 * @example "troublesome"
+	 * @example "dangerous"
+	 * @example "formidable"
+	 * @example "extreme"
+	 * @example "epic"
+	 */
+	label: Label;
+	/**
+	 * The number of ticks added to a progress track of this rank each time progress is marked. A progress box holds 4 ticks. This also orders a ruleset's ranks: the fewer the ticks, the higher the rank, so no two ranks of a ruleset have the same value.
+	 * @example 12
+	 * @example 8
+	 * @example 4
+	 * @example 2
+	 * @example 1
+	 * @minimum 1
+	 */
+	progress_ticks: number;
+}
 
 /**
  * A clock with 4 or more segments.
@@ -1006,7 +1043,16 @@ export interface DelveSite {
 	 * An SVG icon associated with this collection.
 	 */
 	icon?: SvgImageUrl;
+	/**
+	 * The challenge rank of this delve site.
+	 * @remarks Deprecated in favor of `challenge_rank`.
+	 * @deprecated
+	 */
 	rank: ChallengeRank;
+	/**
+	 * The challenge rank of this delve site, as a key of the ruleset's `rules.challenge_ranks`.
+	 */
+	challenge_rank?: ChallengeRankKey;
 	/**
 	 * The ID of an atlas entry representing the region in which this delve site is located.
 	 */
@@ -2227,7 +2273,13 @@ export interface EmbeddedProgressRollMove {
 	type: "move";
 	roll_type: "progress_roll";
 	/**
+	 * The type of track that this move rolls on, as a key of the ruleset's `rules.tracks`.
+	 */
+	track_type?: TrackType;
+	/**
 	 * Describes the common features of progress tracks associated with this move.
+	 * @remarks Deprecated in favor of `track_type`, which points at the ruleset's `rules.tracks`.
+	 * @deprecated
 	 */
 	tracks: ProgressTrackTypeInfo;
 }
@@ -2293,8 +2345,15 @@ export interface Expansion {
 	 * /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\+([0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*))?$/
 	 * ```
 	 */
-	datasworn_version: "0.4.0";
+	datasworn_version: "0.5.0";
 	description?: MarkdownString;
+	/**
+	 * A short display name for this package, for places where `title` is too long, such as a list of packages. It usually drops what the ruleset's name already says.
+	 * @example "Delve"
+	 * @example "Starforged"
+	 * @example "Sundered Isles"
+	 */
+	short_title?: Label;
 	/**
 	 * The title of the source document.
 	 * @example "Ironsworn Rulebook"
@@ -2529,6 +2588,51 @@ export type MarkdownString = string
  * @experimental
  */
 export type MarkdownTemplateString = string
+
+/**
+ * Describes the range of a player character's momentum, where it starts and resets, and how marked impacts change it.
+ */
+export interface MomentumRule {
+	/**
+	 * What this ruleset calls momentum.
+	 * @example "momentum"
+	 * @example "focus"
+	 * @default "momentum"
+	 */
+	label?: Label;
+	/**
+	 * The lowest value that momentum can have.
+	 * @default -6
+	 */
+	min?: number;
+	/**
+	 * The highest value that momentum can have when no impacts are marked.
+	 * @default 10
+	 */
+	max?: number;
+	/**
+	 * The value that momentum resets to when no impacts are marked.
+	 * @default 2
+	 */
+	default_reset?: number;
+	/**
+	 * The momentum of a new player character.
+	 * @default 2
+	 */
+	starting_value?: number;
+	/**
+	 * How much each marked impact lowers the highest value that momentum can have.
+	 * @default 1
+	 * @minimum
+	 */
+	impact_max_penalty?: number;
+	/**
+	 * How much each marked impact lowers the value that momentum resets to. The reset value is never lower than 0.
+	 * @default 1
+	 * @minimum
+	 */
+	impact_reset_penalty?: number;
+}
 
 /**
  * @remarks Deserialize as a discriminated union/polymorphic object type, using the `roll_type` property as a discriminator.
@@ -2864,7 +2968,7 @@ export interface MoveOutcomes {
 }
 
 /**
- * A progress move that rolls on a standard progress track type (whose features are defined by this move object). For progress rolls that use special tracks, see MoveSpecialTrack.
+ * A progress move that rolls on a standard progress track type, named by `track_type` and described by the ruleset's `rules.tracks`. For progress rolls that use special tracks, see MoveSpecialTrack.
  */
 export interface MoveProgressRoll {
 	/**
@@ -2920,7 +3024,13 @@ export interface MoveProgressRoll {
 	type: "move";
 	roll_type: "progress_roll";
 	/**
+	 * The type of track that this move rolls on, as a key of the ruleset's `rules.tracks`.
+	 */
+	track_type?: TrackType;
+	/**
 	 * Describes the common features of progress tracks associated with this move.
+	 * @remarks Deprecated in favor of `track_type`, which points at the ruleset's `rules.tracks`.
+	 * @deprecated
 	 */
 	tracks: ProgressTrackTypeInfo;
 }
@@ -3065,8 +3175,14 @@ export interface Npc {
 	your_truth?: MarkdownString;
 	/**
 	 * The suggested challenge rank for this NPC.
+	 * @remarks Deprecated in favor of `challenge_rank`.
+	 * @deprecated
 	 */
 	rank: ChallengeRank;
+	/**
+	 * The suggested challenge rank for this NPC, as a key of the ruleset's `rules.challenge_ranks`.
+	 */
+	challenge_rank?: ChallengeRankKey;
 	nature: NpcNature;
 	drives: MarkdownString[];
 	tactics: MarkdownString[];
@@ -3197,8 +3313,14 @@ export interface NpcVariant {
 	name: Label;
 	/**
 	 * The suggested challenge rank for this NPC.
+	 * @remarks Deprecated in favor of `challenge_rank`.
+	 * @deprecated
 	 */
 	rank: ChallengeRank;
+	/**
+	 * The suggested challenge rank for this NPC, as a key of the ruleset's `rules.challenge_ranks`.
+	 */
+	challenge_rank?: ChallengeRankKey;
 	nature: NpcNature;
 	summary?: MarkdownString;
 	description: MarkdownString;
@@ -4220,6 +4342,64 @@ export type PageNumber = number
 export type PartOfSpeech = "common_noun" | "proper_noun" | "adjunct_common_noun" | "adjunct_proper_noun" | "verb" | "gerund" | "adjective" | "attributive_verb" | "adjective_as_proper_noun" | "common_noun_as_proper_noun"
 
 /**
+ * Describes how much control a player character has over a situation: what this ruleset calls the mechanic, like initiative (classic Ironsworn) or position (Starforged), and the states it has. It names the states only: which moves depend on a state or change it is not described.
+ */
+export interface PositionRule {
+	/**
+	 * A label for the mechanic as a whole.
+	 * @example "initiative"
+	 * @example "position"
+	 */
+	label: Label;
+	/**
+	 * The states that a player character may be in. See PositionStateKey for the keys that rulesets share by convention.
+	 * @remarks Deserialize as a dictionary object.
+	 */
+	states: Record<DictKey, PositionState>;
+	/**
+	 * The key of every state, from the least favorable to the player character to the most favorable. Gaining position moves one state later in this list, and losing position moves one state earlier.
+	 * @example [ "reactive", "proactive" ]
+	 * @example [ "reactive", "neutral", "proactive" ]
+	 */
+	order: PositionStateKey[];
+	/**
+	 * The state that a new player character begins in. When this is set, a player character always has a position. When it is omitted, a player character has a position only while it matters, such as during a fight.
+	 */
+	starting_state?: PositionStateKey;
+}
+
+/**
+ * Describes one state of a player character's position.
+ */
+export interface PositionState {
+	/**
+	 * A label for this state.
+	 * @example "In Control"
+	 * @example "In a Bad Spot"
+	 */
+	label: Label;
+	/**
+	 * A description of this state.
+	 */
+	description?: MarkdownString;
+}
+
+/**
+ * A state of a player character's position: a key of the ruleset's `rules.position.states`.
+ * 
+ * By convention, rulesets share these keys for states that mean the same thing, so that the states of different rulesets line up:
+ *   * `reactive`: the character is forced to react, e.g. "your foe has initiative" (classic Ironsworn) or "in a bad spot" (Starforged).
+ *   * `proactive`: the character acts on their own terms, e.g. "you have initiative" (classic Ironsworn) or "in control" (Starforged).
+ *   * `neutral`: a state between the two, for rulesets that have one.
+ * 
+ * A ruleset may use other keys for states that have no such counterpart.
+ * @example "reactive"
+ * @example "neutral"
+ * @example "proactive"
+ */
+export type PositionStateKey = DictKey
+
+/**
  *   - `miss`: An automatic miss.
  *   - `weak_hit`: An automatic weak hit.
  *   - `strong_hit`: An automatic strong hit.
@@ -4233,6 +4413,8 @@ export interface ProgressRollOption {
 
 /**
  * Describes the features of a type of progress track.
+ * @remarks Deprecated in favor of the ruleset's `rules.tracks`, which a progress move points at with `track_type`.
+ * @deprecated
  */
 export interface ProgressTrackTypeInfo {
 	/**
@@ -4336,7 +4518,7 @@ export type RarityIdWildcard = string
 export type RollableValue = StatValueRef | ConditionMeterValueRef | AssetControlValueRef | AssetOptionValueRef | AttachedAssetControlValueRef | AttachedAssetOptionValueRef | CustomValue
 
 /**
- * Describes rules for player characters in this ruleset, such as stats and condition meters.
+ * Describes the rules of this ruleset, such as stats, condition meters, tracks, and challenge ranks.
  * @experimental
  */
 export interface Rules {
@@ -4365,6 +4547,26 @@ export interface Rules {
 	 */
 	special_tracks?: Record<DictKey, SpecialTrackRule>;
 	/**
+	 * Describes the types of track that players create during play in this ruleset, like vows, journeys, and clocks.
+	 * @remarks Deserialize as a dictionary object.
+	 * @default {}
+	 */
+	tracks?: Record<DictKey, TrackRule>;
+	/**
+	 * Describes how much control a player character has over a situation, like initiative (classic Ironsworn) or position (Starforged). Omitted by a ruleset that doesn't track it.
+	 */
+	position?: PositionRule;
+	/**
+	 * Describes how momentum works in this ruleset. Omitted by a ruleset that doesn't use momentum.
+	 */
+	momentum?: MomentumRule;
+	/**
+	 * Describes the challenge ranks of this ruleset, like troublesome or epic, and how quickly a progress track of each rank fills. Ranks are ordered by `progress_ticks`, from the most ticks (the lowest rank) to the fewest (the highest).
+	 * @remarks Deserialize as a dictionary object.
+	 * @default {}
+	 */
+	challenge_ranks?: Record<DictKey, ChallengeRankRule>;
+	/**
 	 * @remarks Deserialize as a dictionary object.
 	 * @default {}
 	 * @experimental
@@ -4384,8 +4586,15 @@ export interface Ruleset {
 	 * /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\+([0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*))?$/
 	 * ```
 	 */
-	datasworn_version: "0.4.0";
+	datasworn_version: "0.5.0";
 	description?: MarkdownString;
+	/**
+	 * A short display name for this package, for places where `title` is too long, such as a list of packages. It usually drops what the ruleset's name already says.
+	 * @example "Delve"
+	 * @example "Starforged"
+	 * @example "Sundered Isles"
+	 */
+	short_title?: Label;
 	/**
 	 * The title of the source document.
 	 * @example "Ironsworn Rulebook"
@@ -4512,7 +4721,7 @@ export interface RulesetExpansionDependencies {
 export type RulesetId = string
 
 /**
- * Describes rules for player characters in this ruleset, such as stats and condition meters.
+ * Describes the rules of this ruleset, such as stats, condition meters, tracks, and challenge ranks.
  * @experimental
  */
 export interface RulesExpansion {
@@ -4540,6 +4749,26 @@ export interface RulesExpansion {
 	 * @default {}
 	 */
 	special_tracks?: Record<DictKey, SpecialTrackRule>;
+	/**
+	 * Describes the types of track that players create during play in this ruleset, like vows, journeys, and clocks.
+	 * @remarks Deserialize as a dictionary object.
+	 * @default {}
+	 */
+	tracks?: Record<DictKey, TrackRule>;
+	/**
+	 * Describes how much control a player character has over a situation, like initiative (classic Ironsworn) or position (Starforged). Omitted by a ruleset that doesn't track it.
+	 */
+	position?: PositionRule;
+	/**
+	 * Describes how momentum works in this ruleset. Omitted by a ruleset that doesn't use momentum.
+	 */
+	momentum?: MomentumRule;
+	/**
+	 * Describes the challenge ranks of this ruleset, like troublesome or epic, and how quickly a progress track of each rank fills. Ranks are ordered by `progress_ticks`, from the most ticks (the lowest rank) to the fewest (the highest).
+	 * @remarks Deserialize as a dictionary object.
+	 * @default {}
+	 */
+	challenge_ranks?: Record<DictKey, ChallengeRankRule>;
 	/**
 	 * @remarks Deserialize as a dictionary object.
 	 * @default {}
@@ -4772,6 +5001,33 @@ export interface SourceInfo {
 }
 
 /**
+ * Describes a progress track that rolls over: when it is completely filled it is cleared and marking continues, carrying over any marks beyond the end of the track.
+ */
+export interface SpecialTrackProgressRollover {
+	/**
+	 * The experience earned for each box filled on this track once it has rolled over.
+	 * @minimum
+	 */
+	experience_per_box: number;
+}
+
+/**
+ * Describes the progress track of a special track: ten boxes of four ticks each. How much is marked at a time is set by whatever prompts the mark, such as a move.
+ */
+export interface SpecialTrackProgressRule {
+	/**
+	 * The experience earned for each box filled on this track.
+	 * @default 0
+	 * @minimum
+	 */
+	experience_per_box?: number;
+	/**
+	 * Present when this track rolls over. Without it, the track stays full and can no longer be marked.
+	 */
+	rollover?: SpecialTrackProgressRollover;
+}
+
+/**
  *   - `miss`: An automatic miss.
  *   - `weak_hit`: An automatic weak hit.
  *   - `strong_hit`: An automatic strong hit.
@@ -4805,6 +5061,14 @@ export interface SpecialTrackRule {
 	 */
 	optional?: boolean;
 	/**
+	 * Which parts this special track has. Each kind carries its own settings in a property of the same name, so check this before reading them.
+	 */
+	track_kind?: "progress";
+	/**
+	 * The settings of this special track's progress track. Required because `track_kind` is `progress`.
+	 */
+	progress: SpecialTrackProgressRule;
+	/**
 	 * @experimental
 	 */
 	tags?: Tags;
@@ -4813,12 +5077,12 @@ export interface SpecialTrackRule {
 /**
  * Special, ruleset-specific progress tracks. Usually, one exists per player character, and they persist through the life of the player character.
  * 'Canonical' examples:
- *   * `bonds_track`, described in the Ironsworn Rulebook. For the Starforged legacy track, use `bonds_legacy` instead.
+ *   * `bonds`, described in the Ironsworn Rulebook. For the Starforged legacy track, use `bonds_legacy` instead.
  *   * `failure_track`, described in Ironsworn: Delve
  *   * `quests_legacy`, `bonds_legacy`, and `discoveries_legacy`, described Ironsworn: Starforged
  * 
  * 
- * @example "bonds_track"
+ * @example "bonds"
  * @example "failure_track"
  * @example "quests_legacy"
  * @example "bonds_legacy"
@@ -4921,6 +5185,77 @@ export interface TextField {
 	 */
 	icon?: SvgImageUrl;
 }
+
+/**
+ * Describes the clock of a type of track: a number of segments that are filled one at a time.
+ */
+export interface TrackClockRule {
+	/**
+	 * The numbers of segments that a clock of this type may have. One is chosen when the track is created.
+	 * @example [ 4, 6, 8, 10 ]
+	 * @example [ 4 ]
+	 */
+	segment_options: number[];
+}
+
+/**
+ * Describes a type of track that players create during play, like a vow, a journey, a clock, or a scene challenge (Starforged). Its `track_kind` says which parts it has: a progress track, a clock, or both. A clock carries its settings in `clock`. The moves that roll on a type of track name it with their `track_type`. For tracks that belong to a player character for their whole life, see SpecialTrackRule.
+ * @remarks Deserialize as a discriminated union/polymorphic object type, using the `track_kind` property as a discriminator.
+ */
+export type TrackRule = TrackRuleProgress | TrackRuleClock | TrackRuleHybrid
+
+/**
+ * A type of track that is a clock.
+ */
+export interface TrackRuleClock {
+	/**
+	 * A label for this type of track.
+	 * @example "vow"
+	 * @example "clock"
+	 * @example "scene challenge"
+	 */
+	label: Label;
+	track_kind: "clock";
+	clock: TrackClockRule;
+}
+
+/**
+ * A type of track that pairs a progress track with a clock, like a scene challenge (Starforged).
+ */
+export interface TrackRuleHybrid {
+	/**
+	 * A label for this type of track.
+	 * @example "vow"
+	 * @example "clock"
+	 * @example "scene challenge"
+	 */
+	label: Label;
+	track_kind: "hybrid";
+	clock: TrackClockRule;
+}
+
+/**
+ * A type of track that is a progress track, like a vow or a journey: ten boxes of four ticks each, marked according to a challenge rank chosen when the track is created.
+ */
+export interface TrackRuleProgress {
+	/**
+	 * A label for this type of track.
+	 * @example "vow"
+	 * @example "clock"
+	 * @example "scene challenge"
+	 */
+	label: Label;
+	track_kind: "progress";
+}
+
+/**
+ * A type of track specified by the ruleset: a key of the ruleset's `rules.tracks`.
+ * @example "vow"
+ * @example "journey"
+ * @example "combat"
+ * @example "scene_challenge"
+ */
+export type TrackType = DictKey
 
 /**
  * Describes trigger conditions for a move that makes an action roll.

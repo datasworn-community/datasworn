@@ -6,11 +6,15 @@ import path from 'node:path'
 import {
 	DATASWORN_SCHEMA_VERSION,
 	type Datasworn,
-	type DataswornSource
+	type DataswornSource,
+	type PackageMetadata
 } from '@datasworn-community/core'
 import {
+	combineIdMaps,
 	extractIdRefs,
 	RulesPackageBuilder,
+	validateChallengeRanks,
+	validateTrackTypes,
 	validateDiceRange,
 	validateOracleCollection,
 	validateOracleRollable,
@@ -85,9 +89,18 @@ describe('@datasworn-community/build-tools', () => {
 						condition_meters: {},
 						impacts: {},
 						special_tracks: {},
+						position: {
+							label: 'initiative',
+							states: {
+								reactive: { label: 'Your foe has initiative' },
+								proactive: { label: 'You have initiative' }
+							},
+							order: ['reactive', 'proactive']
+						},
+						momentum: {},
 						tags: {}
 					}
-				} as DataswornSource.RulesPackage
+				} as unknown as DataswornSource.RulesPackage
 			}
 		)
 
@@ -337,6 +350,15 @@ describe('@datasworn-community/build-tools', () => {
 					condition_meters: {},
 					impacts: {},
 					special_tracks: {},
+					position: {
+						label: 'initiative',
+						states: {
+							reactive: { label: 'Your foe has initiative' },
+							proactive: { label: 'You have initiative' }
+						},
+						order: ['reactive', 'proactive']
+					},
+					momentum: {},
 					tags: {}
 				}
 			})}\n`
@@ -646,6 +668,15 @@ rules:
   condition_meters: {}
   impacts: {}
   special_tracks: {}
+  position:
+    label: initiative
+    states:
+      reactive:
+        label: Your foe has initiative
+      proactive:
+        label: You have initiative
+    order: [reactive, proactive]
+  momentum: {}
   tags: {}
 `
 		)
@@ -693,6 +724,15 @@ rules:
   condition_meters: {}
   impacts: {}
   special_tracks: {}
+  position:
+    label: initiative
+    states:
+      reactive:
+        label: Your foe has initiative
+      proactive:
+        label: You have initiative
+    order: [reactive, proactive]
+  momentum: {}
   tags: {}
 oracles:
   fixture:
@@ -786,6 +826,15 @@ async function writeMinimalRuleset(
 				condition_meters: {},
 				impacts: {},
 				special_tracks: {},
+				position: {
+					label: 'initiative',
+					states: {
+						reactive: { label: 'Your foe has initiative' },
+						proactive: { label: 'You have initiative' }
+					},
+					order: ['reactive', 'proactive']
+				},
+				momentum: {},
 				tags: {}
 			},
 			...extra
@@ -818,6 +867,15 @@ function inMemoryRuleset(
 			condition_meters: {},
 			impacts: {},
 			special_tracks: {},
+			position: {
+				label: 'initiative',
+				states: {
+					reactive: { label: 'Your foe has initiative' },
+					proactive: { label: 'You have initiative' }
+				},
+				order: ['reactive', 'proactive']
+			},
+			momentum: {},
 			tags: {}
 		},
 		...extra
@@ -1086,6 +1144,245 @@ describe('buildContentPackages', () => {
 		expect(generatedReadme).toContain('Do not edit these files by hand.')
 	})
 
+	test('writes the fields that list a ruleset to metadata.json', async () => {
+		const workDir = await mkdtemp(path.join(tmpdir(), 'datasworn-content-'))
+		const sourceDir = path.join(workDir, 'source', 'base')
+		const packageOutDir = path.join(workDir, 'packages')
+		await writeMinimalRuleset(sourceDir, 'base', {
+			title: 'Base: The Long Title',
+			short_title: 'Base',
+			truths: {
+				origin: {
+					name: 'Origin',
+					type: 'truth',
+					dice: '1d100',
+					_source: sourceInfo,
+					options: []
+				}
+			},
+			worlds: {
+				first: {
+					name: 'The First World',
+					type: 'world',
+					_source: sourceInfo,
+					truths: ['truth:base/origin']
+				}
+			}
+		})
+
+		await buildContentPackages({
+			outDir: path.join(workDir, 'datasworn'),
+			packageOutDir,
+			repository,
+			packages: [
+				{
+					id: 'base',
+					type: 'ruleset',
+					source: sourceDir,
+					packageName: '@datasworn-community/base',
+					schemaLine,
+					optionalDependencies: ['extra'],
+					publishDependencies: [
+						{
+							id: 'extra',
+							packageName: '@datasworn-community/extra',
+							schemaLine
+						}
+					]
+				}
+			]
+		})
+
+		const metadataText = await readFile(
+			path.join(packageOutDir, 'base', 'metadata.json'),
+			'utf8'
+		)
+		const metadata = JSON.parse(metadataText) as PackageMetadata
+
+		expect(metadata).toEqual({
+			_id: 'base',
+			type: 'ruleset',
+			datasworn_version: DATASWORN_SCHEMA_VERSION,
+			title: 'Base: The Long Title',
+			short_title: 'Base',
+			authors: [{ name: 'Datasworn Community' }],
+			license: 'https://opensource.org/licenses/MIT',
+			url: 'https://example.com',
+			date: '2026-01-01',
+			expansion_dependencies: { optional: ['extra'] },
+			worlds: {
+				first: { _id: 'world:base/first', name: 'The First World' }
+			}
+		})
+		expect(Object.keys(metadata)).toEqual([
+			'_id',
+			'type',
+			'datasworn_version',
+			'title',
+			'short_title',
+			'authors',
+			'license',
+			'url',
+			'date',
+			'expansion_dependencies',
+			'worlds'
+		])
+		expect(metadataText.endsWith('}\n')).toBe(true)
+	})
+
+	test('names the ruleset in an expansion\'s metadata.json and leaves out fields the package lacks', async () => {
+		const workDir = await mkdtemp(path.join(tmpdir(), 'datasworn-content-'))
+		const baseSource = path.join(workDir, 'source', 'base')
+		const expansionSource = path.join(workDir, 'source', 'addon')
+		const packageOutDir = path.join(workDir, 'packages')
+		await writeMinimalRuleset(baseSource, 'base')
+		await writeMinimalExpansion(expansionSource, 'addon', 'base')
+
+		await buildContentPackages({
+			outDir: path.join(workDir, 'datasworn'),
+			packageOutDir,
+			repository,
+			packages: [
+				{
+					id: 'base',
+					type: 'ruleset',
+					source: baseSource,
+					packageName: '@datasworn-community/base',
+					schemaLine
+				},
+				{
+					id: 'addon',
+					type: 'expansion',
+					source: expansionSource,
+					packageName: '@datasworn-community/addon',
+					schemaLine,
+					dependencies: ['base']
+				}
+			]
+		})
+
+		const metadata = JSON.parse(
+			await readFile(path.join(packageOutDir, 'addon', 'metadata.json'), 'utf8')
+		) as PackageMetadata
+
+		expect(metadata).toEqual({
+			_id: 'addon',
+			type: 'expansion',
+			ruleset: 'base',
+			datasworn_version: DATASWORN_SCHEMA_VERSION,
+			title: 'addon',
+			authors: [{ name: 'Datasworn Community' }],
+			license: 'https://opensource.org/licenses/MIT',
+			url: 'https://example.com',
+			date: '2026-01-01'
+		})
+	})
+
+	test('takes the metadata.json license from the package JSON, not the build config', async () => {
+		const workDir = await mkdtemp(path.join(tmpdir(), 'datasworn-content-'))
+		const sourceDir = path.join(workDir, 'source', 'base')
+		const packageOutDir = path.join(workDir, 'packages')
+		await writeMinimalRuleset(sourceDir, 'base', {
+			license: 'https://creativecommons.org/licenses/by/4.0'
+		})
+
+		await buildContentPackages({
+			outDir: path.join(workDir, 'datasworn'),
+			packageOutDir,
+			repository,
+			packages: [
+				{
+					id: 'base',
+					type: 'ruleset',
+					source: sourceDir,
+					packageName: '@datasworn-community/base',
+					schemaLine,
+					license: 'CC-BY-NC-SA-4.0'
+				}
+			]
+		})
+
+		const packageDir = path.join(packageOutDir, 'base')
+		const metadata = JSON.parse(
+			await readFile(path.join(packageDir, 'metadata.json'), 'utf8')
+		) as PackageMetadata
+		const builtPackage = JSON.parse(
+			await readFile(path.join(packageDir, 'json', 'base.json'), 'utf8')
+		) as Datasworn.RulesPackage
+
+		expect(metadata.license).toBe('https://creativecommons.org/licenses/by/4.0')
+		expect(metadata.license).toBe(builtPackage.license)
+	})
+
+	test('exports the metadata as a typed ./metadata module and as ./metadata.json', async () => {
+		const workDir = await mkdtemp(path.join(tmpdir(), 'datasworn-content-'))
+		const baseSource = path.join(workDir, 'source', 'base')
+		const expansionSource = path.join(workDir, 'source', 'addon')
+		const packageOutDir = path.join(workDir, 'packages')
+		await writeMinimalRuleset(baseSource, 'base')
+		await writeMinimalExpansion(expansionSource, 'addon', 'base')
+
+		await buildContentPackages({
+			outDir: path.join(workDir, 'datasworn'),
+			packageOutDir,
+			repository,
+			packages: [
+				{
+					id: 'base',
+					type: 'ruleset',
+					source: baseSource,
+					packageName: '@datasworn-community/base',
+					schemaLine
+				},
+				{
+					id: 'addon',
+					type: 'expansion',
+					source: expansionSource,
+					packageName: '@datasworn-community/addon',
+					schemaLine,
+					dependencies: ['base']
+				}
+			]
+		})
+
+		const packageJson = JSON.parse(
+			await readFile(path.join(packageOutDir, 'base', 'package.json'), 'utf8')
+		) as { exports: Record<string, unknown>; files: string[] }
+
+		const metadataModule = (await import(
+			path.join(packageOutDir, 'addon', 'metadata.js')
+		)) as { default: PackageMetadata; metadata: PackageMetadata }
+		const metadataJson = JSON.parse(
+			await readFile(path.join(packageOutDir, 'addon', 'metadata.json'), 'utf8')
+		) as PackageMetadata
+
+		expect(packageJson.exports['./metadata']).toEqual({
+			types: './metadata.d.ts',
+			default: './metadata.js'
+		})
+		expect(packageJson.exports['./metadata.json']).toBe('./metadata.json')
+		expect(packageJson.files).toEqual(
+			expect.arrayContaining(['metadata.js', 'metadata.d.ts', 'metadata.json'])
+		)
+		expect(metadataModule.default).toEqual(metadataJson)
+		expect(metadataModule.metadata).toBe(metadataModule.default)
+		expect({
+			ruleset: await readFile(
+				path.join(packageOutDir, 'base', 'metadata.d.ts'),
+				'utf8'
+			),
+			expansion: await readFile(
+				path.join(packageOutDir, 'addon', 'metadata.d.ts'),
+				'utf8'
+			)
+		}).toEqual({
+			ruleset:
+				"import type { RulesetMetadata } from '@datasworn-community/core'\n\ndeclare const metadata: RulesetMetadata\nexport { metadata }\nexport default metadata\n",
+			expansion:
+				"import type { ExpansionMetadata } from '@datasworn-community/core'\n\ndeclare const metadata: ExpansionMetadata\nexport { metadata }\nexport default metadata\n"
+		})
+	})
+
 	test('requires repository metadata for generated package manifests', async () => {
 		await expect(
 			buildContentPackages({
@@ -1176,6 +1473,155 @@ describe('buildContentPackages', () => {
 		})
 
 		expect(result.buildOrder).toEqual(['base', 'expansion'])
+	})
+})
+
+describe('combineIdMaps', () => {
+	test('chains a rename through later maps', () => {
+		expect(
+			combineIdMaps([{ a: 'b' }, { b: 'c' }, { c: 'd' }])
+		).toEqual({ a: 'd', b: 'd', c: 'd' })
+	})
+
+	test('keeps entries that later maps do not touch', () => {
+		expect(combineIdMaps([{ a: 'b' }, { x: 'y' }])).toEqual({ a: 'b', x: 'y' })
+	})
+
+	test('maps an ID to null when a later map removes its target', () => {
+		expect(combineIdMaps([{ a: 'b', gone: null }, { b: null }])).toEqual({
+			a: null,
+			gone: null,
+			b: null
+		})
+	})
+
+	test('uses the later map when two maps have the same old ID', () => {
+		expect(combineIdMaps([{ a: 'b' }, { a: 'c' }])).toEqual({ a: 'c' })
+	})
+
+	test('returns an empty map when there are no maps', () => {
+		expect(combineIdMaps([])).toEqual({})
+	})
+})
+
+describe('buildContentPackages migration module', () => {
+	async function buildWithMigrations(
+		idMaps: Record<string, Record<string, string | null>>
+	) {
+		const workDir = await mkdtemp(path.join(tmpdir(), 'datasworn-content-'))
+		const sourceDir = path.join(workDir, 'source', 'base')
+		const migrationSource = path.join(workDir, 'migration', 'base')
+		const packageOutDir = path.join(workDir, 'packages')
+		await writeMinimalRuleset(sourceDir, 'base')
+		for (const [version, idMap] of Object.entries(idMaps)) {
+			await mkdir(path.join(migrationSource, version), { recursive: true })
+			await writeFile(
+				path.join(migrationSource, version, 'id_map.json'),
+				JSON.stringify(idMap)
+			)
+		}
+
+		await buildContentPackages({
+			outDir: path.join(workDir, 'datasworn'),
+			packageOutDir,
+			repository,
+			packages: [
+				{
+					id: 'base',
+					type: 'ruleset',
+					source: sourceDir,
+					packageName: '@datasworn-community/base',
+					schemaLine,
+					...(Object.keys(idMaps).length > 0
+						? { migration: [migrationSource] }
+						: {})
+				}
+			]
+		})
+
+		return path.join(packageOutDir, 'base')
+	}
+
+	async function importIdMap(packageDir: string) {
+		return (await import(path.join(packageDir, 'migration', 'index.js'))) as {
+			default: Record<string, string | null>
+			idMap: Record<string, string | null>
+		}
+	}
+
+	test('combines the ID maps of every version, oldest first', async () => {
+		const packageDir = await buildWithMigrations({
+			'0.10.0': { 'move:base/second': 'move:base/third' },
+			'0.2.0': { 'base/moves/first': 'move:base/second', 'base/old': null }
+		})
+
+		const { default: idMap } = await importIdMap(packageDir)
+
+		expect(idMap).toEqual({
+			'base/moves/first': 'move:base/third',
+			'base/old': null,
+			'move:base/second': 'move:base/third'
+		})
+	})
+
+	test('exports the combined map as a typed ./migration module and as JSON', async () => {
+		const packageDir = await buildWithMigrations({
+			'0.1.0': { 'base/moves/first': 'move:base/first' }
+		})
+
+		const packageJson = JSON.parse(
+			await readFile(path.join(packageDir, 'package.json'), 'utf8')
+		) as { exports: Record<string, unknown>; files: string[] }
+		const idMapModule = await importIdMap(packageDir)
+
+		expect(packageJson.exports['./migration']).toEqual({
+			types: './migration/index.d.ts',
+			default: './migration/index.js'
+		})
+		expect(packageJson.exports['./migration/*']).toBe('./migration/*')
+		expect(packageJson.files).toContain('migration')
+		expect(idMapModule.idMap).toBe(idMapModule.default)
+		expect(
+			JSON.parse(
+				await readFile(path.join(packageDir, 'migration', 'id_map.json'), 'utf8')
+			)
+		).toEqual(idMapModule.default)
+		expect(
+			await readFile(path.join(packageDir, 'migration', 'index.d.ts'), 'utf8')
+		).toBe(
+			"import type { Migrations } from '@datasworn-community/core'\n\ndeclare const idMap: Migrations.ReplacementMapData\nexport { idMap }\nexport default idMap\n"
+		)
+	})
+
+	test('keeps each version\'s own ID map beside the combined one', async () => {
+		const packageDir = await buildWithMigrations({
+			'0.1.0': { 'base/moves/first': 'move:base/first' }
+		})
+
+		expect(
+			JSON.parse(
+				await readFile(
+					path.join(packageDir, 'migration', '0.1.0', 'id_map.json'),
+					'utf8'
+				)
+			)
+		).toEqual({ 'base/moves/first': 'move:base/first' })
+	})
+
+	test('exports an empty map from a package with no migration directories', async () => {
+		const packageDir = await buildWithMigrations({})
+
+		const packageJson = JSON.parse(
+			await readFile(path.join(packageDir, 'package.json'), 'utf8')
+		) as { exports: Record<string, unknown>; files: string[] }
+		const { default: idMap } = await importIdMap(packageDir)
+
+		expect(idMap).toEqual({})
+		expect(packageJson.exports['./migration']).toEqual({
+			types: './migration/index.d.ts',
+			default: './migration/index.js'
+		})
+		expect(packageJson.files).toContain('migration')
 	})
 })
 
@@ -1378,6 +1824,70 @@ describe('expansion_dependencies schema', () => {
 				outDir: path.join(workDir, 'out')
 			})
 		).rejects.toThrow('source validation failed')
+	})
+})
+
+describe('short_title schema', () => {
+	test('keeps a ruleset\'s short_title in the built package', async () => {
+		const workDir = await mkdtemp(path.join(tmpdir(), 'datasworn-build-'))
+		const sourceDir = path.join(workDir, 'source')
+		await writeMinimalRuleset(sourceDir, 'fixture', { short_title: 'Fixture' })
+
+		const result = await buildRulesPackage({
+			id: 'fixture',
+			type: 'ruleset',
+			source: sourceDir,
+			outDir: path.join(workDir, 'out')
+		})
+
+		expect(result.data.short_title).toBe('Fixture')
+	})
+
+	test('keeps an expansion\'s short_title in the built package', async () => {
+		const workDir = await mkdtemp(path.join(tmpdir(), 'datasworn-build-'))
+		const sourceDir = path.join(workDir, 'source')
+		await writeMinimalExpansion(sourceDir, 'fixture', 'base', {
+			short_title: 'Fixture'
+		})
+
+		const result = await buildRulesPackage({
+			id: 'fixture',
+			type: 'expansion',
+			source: sourceDir,
+			outDir: path.join(workDir, 'out')
+		})
+
+		expect(result.data.short_title).toBe('Fixture')
+	})
+
+	test('leaves short_title out when the source omits it', async () => {
+		const workDir = await mkdtemp(path.join(tmpdir(), 'datasworn-build-'))
+		const sourceDir = path.join(workDir, 'source')
+		await writeMinimalRuleset(sourceDir, 'fixture')
+
+		const result = await buildRulesPackage({
+			id: 'fixture',
+			type: 'ruleset',
+			source: sourceDir,
+			outDir: path.join(workDir, 'out')
+		})
+
+		expect('short_title' in result.data).toBe(false)
+	})
+
+	test('rejects a short_title that is not a string', async () => {
+		const workDir = await mkdtemp(path.join(tmpdir(), 'datasworn-build-'))
+		const sourceDir = path.join(workDir, 'source')
+		await writeMinimalRuleset(sourceDir, 'fixture', { short_title: 5 })
+
+		await expect(
+			buildRulesPackage({
+				id: 'fixture',
+				type: 'ruleset',
+				source: sourceDir,
+				outDir: path.join(workDir, 'out')
+			})
+		).rejects.toThrow()
 	})
 })
 
@@ -1897,5 +2407,741 @@ describe('expansion_dependencies checks', () => {
 			],
 			warnings: []
 		})
+	})
+})
+
+describe('ruleset rules schema', () => {
+	const position = {
+		label: 'position',
+		states: {
+			reactive: { label: 'In a Bad Spot' },
+			proactive: { label: 'In Control' }
+		},
+		order: ['reactive', 'proactive']
+	}
+	const baseRules = {
+		stats: {},
+		condition_meters: {},
+		impacts: {},
+		special_tracks: {},
+		position,
+		momentum: {},
+		tags: {}
+	}
+
+	async function buildRuleset(rules: Record<string, unknown>) {
+		const workDir = await mkdtemp(path.join(tmpdir(), 'datasworn-build-'))
+		const sourceDir = path.join(workDir, 'source')
+		await writeMinimalRuleset(sourceDir, 'fixture', { rules })
+
+		return await buildRulesPackage({
+			id: 'fixture',
+			type: 'ruleset',
+			source: sourceDir,
+			outDir: path.join(workDir, 'out')
+		})
+	}
+
+	test('fills the standard values that a momentum rule omits', async () => {
+		const result = await buildRuleset(baseRules)
+
+		expect(result.data.rules?.momentum).toEqual({
+			label: 'momentum',
+			min: -6,
+			max: 10,
+			default_reset: 2,
+			starting_value: 2,
+			impact_max_penalty: 1,
+			impact_reset_penalty: 1
+		})
+	})
+
+	test('keeps the momentum values a ruleset declares', async () => {
+		const result = await buildRuleset({
+			...baseRules,
+			momentum: { label: 'focus', min: -4, max: 8, impact_reset_penalty: 2 }
+		})
+
+		expect(result.data.rules?.momentum).toEqual({
+			label: 'focus',
+			min: -4,
+			max: 8,
+			default_reset: 2,
+			starting_value: 2,
+			impact_max_penalty: 1,
+			impact_reset_penalty: 2
+		})
+	})
+
+	test('gives a ruleset empty tracks and challenge ranks when the source omits them', async () => {
+		const result = await buildRuleset(baseRules)
+
+		expect(result.data.rules?.tracks).toEqual({})
+		expect(result.data.rules?.challenge_ranks).toEqual({})
+	})
+
+	test('keeps a progress track type', async () => {
+		const vow = { label: 'vow', track_kind: 'progress' as const }
+		const result = await buildRuleset({ ...baseRules, tracks: { vow } })
+
+		expect(result.data.rules?.tracks).toEqual({ vow })
+	})
+
+	test('keeps the segment options of a clock', async () => {
+		const clock = {
+			label: 'clock',
+			track_kind: 'clock' as const,
+			clock: { segment_options: [4, 6, 8, 10] }
+		}
+		const result = await buildRuleset({ ...baseRules, tracks: { clock } })
+
+		expect(result.data.rules?.tracks).toEqual({ clock })
+	})
+
+	test('keeps the clock settings of a hybrid track type', async () => {
+		const scene_challenge = {
+			label: 'scene challenge',
+			track_kind: 'hybrid' as const,
+			clock: { segment_options: [4] }
+		}
+		const result = await buildRuleset({
+			...baseRules,
+			tracks: { scene_challenge }
+		})
+
+		expect(result.data.rules?.tracks).toEqual({ scene_challenge })
+	})
+
+	test('rejects a track kind other than progress, clock or hybrid', async () => {
+		await expect(
+			buildRuleset({
+				...baseRules,
+				tracks: { vow: { label: 'vow', track_kind: 'legacy' } }
+			})
+		).rejects.toThrow('source validation failed')
+	})
+
+	test('rejects clock settings on a progress track type', async () => {
+		await expect(
+			buildRuleset({
+				...baseRules,
+				tracks: {
+					vow: {
+						label: 'vow',
+						track_kind: 'progress',
+						clock: { segment_options: [4] }
+					}
+				}
+			})
+		).rejects.toThrow('source validation failed')
+	})
+
+	test('rejects a clock without segment options', async () => {
+		await expect(
+			buildRuleset({
+				...baseRules,
+				tracks: {
+					clock: {
+						label: 'clock',
+						track_kind: 'clock',
+						clock: { segment_options: [] }
+					}
+				}
+			})
+		).rejects.toThrow('source validation failed')
+	})
+
+	test('rejects a hybrid track type without a clock', async () => {
+		await expect(
+			buildRuleset({
+				...baseRules,
+				tracks: {
+					scene_challenge: {
+						label: 'scene challenge',
+						track_kind: 'hybrid'
+					}
+				}
+			})
+		).rejects.toThrow('source validation failed')
+	})
+
+	test('keeps challenge ranks keyed by rank', async () => {
+		const challenge_ranks = {
+			troublesome: { label: 'troublesome', progress_ticks: 12 },
+			epic: { label: 'epic', progress_ticks: 1 }
+		}
+		const result = await buildRuleset({ ...baseRules, challenge_ranks })
+
+		expect(result.data.rules?.challenge_ranks).toEqual(challenge_ranks)
+	})
+
+	test('rejects a challenge rank without progress ticks', async () => {
+		await expect(
+			buildRuleset({
+				...baseRules,
+				challenge_ranks: { troublesome: { label: 'troublesome' } }
+			})
+		).rejects.toThrow('source validation failed')
+	})
+
+	test('keeps the position states and order a ruleset declares', async () => {
+		const threeStates = {
+			label: 'position',
+			states: {
+				reactive: {
+					label: 'Desperate',
+					description: 'You are reacting rather than acting on your own terms.'
+				},
+				neutral: { label: 'Pressured' },
+				proactive: { label: 'Favored' }
+			},
+			order: ['reactive', 'neutral', 'proactive'],
+			starting_state: 'neutral'
+		}
+		const result = await buildRuleset({ ...baseRules, position: threeStates })
+
+		expect(result.data.rules?.position).toEqual(threeStates)
+	})
+
+	test('leaves starting_state out when a ruleset has none', async () => {
+		const result = await buildRuleset(baseRules)
+
+		expect(result.data.rules?.position).toEqual(position)
+	})
+
+	test('accepts state keys outside the shared convention', async () => {
+		const result = await buildRuleset({
+			...baseRules,
+			position: {
+				label: 'footing',
+				states: {
+					cornered: { label: 'Cornered' },
+					steady: { label: 'Steady' },
+					dominant: { label: 'Dominant' },
+					unstoppable: { label: 'Unstoppable' }
+				},
+				order: ['cornered', 'steady', 'dominant', 'unstoppable']
+			}
+		})
+
+		expect(result.data.rules?.position?.order).toEqual([
+			'cornered',
+			'steady',
+			'dominant',
+			'unstoppable'
+		])
+	})
+
+	test('builds a ruleset without position', async () => {
+		const { position: _position, ...rules } = baseRules
+		const result = await buildRuleset(rules)
+
+		expect(result.data.rules).not.toHaveProperty('position')
+	})
+
+	test('rejects position without states', async () => {
+		await expect(
+			buildRuleset({
+				...baseRules,
+				position: { label: 'position', states: {}, order: ['reactive'] }
+			})
+		).rejects.toThrow('source validation failed')
+	})
+
+	test('rejects position without an order', async () => {
+		const { order: _order, ...unordered } = position
+
+		await expect(
+			buildRuleset({ ...baseRules, position: unordered })
+		).rejects.toThrow('source validation failed')
+	})
+
+	test('rejects an order that lists a state twice', async () => {
+		await expect(
+			buildRuleset({
+				...baseRules,
+				position: { ...position, order: ['reactive', 'proactive', 'reactive'] }
+			})
+		).rejects.toThrow('source validation failed')
+	})
+
+	test('rejects an order that leaves out a state', async () => {
+		await expect(
+			buildRuleset({ ...baseRules, position: { ...position, order: ['reactive'] } })
+		).rejects.toThrow(
+			'position.order leaves out proactive, which position.states declares'
+		)
+	})
+
+	test('rejects an order that names an undeclared state', async () => {
+		await expect(
+			buildRuleset({
+				...baseRules,
+				position: { ...position, order: ['reactive', 'neutral', 'proactive'] }
+			})
+		).rejects.toThrow(
+			"position.order lists neutral, which position.states doesn't declare"
+		)
+	})
+
+	test('rejects a starting state that is not declared', async () => {
+		await expect(
+			buildRuleset({
+				...baseRules,
+				position: { ...position, starting_state: 'neutral' }
+			})
+		).rejects.toThrow(
+			"position.starting_state is neutral, which position.states doesn't declare"
+		)
+	})
+
+	test('rejects challenge ranks that share a progress_ticks value', async () => {
+		await expect(
+			buildRuleset({
+				...baseRules,
+				challenge_ranks: {
+					troublesome: { label: 'troublesome', progress_ticks: 12 },
+					dangerous: { label: 'dangerous', progress_ticks: 12 }
+				}
+			})
+		).rejects.toThrow(
+			"challenge_ranks.troublesome and challenge_ranks.dangerous both have 12 progress_ticks, so they can't be ordered"
+		)
+	})
+
+	test('builds a ruleset without momentum', async () => {
+		const { momentum: _momentum, ...rules } = baseRules
+		const result = await buildRuleset(rules)
+
+		expect(result.data.rules).not.toHaveProperty('momentum')
+	})
+
+	test('fills the settings a special track omits', async () => {
+		const result = await buildRuleset({
+			...baseRules,
+			special_tracks: {
+				bonds: {
+					label: 'bonds',
+					description: 'Bonds with people and communities.',
+					progress: {}
+				}
+			}
+		})
+		const bonds = result.data.rules?.special_tracks?.bonds
+
+		expect(bonds).toMatchObject({
+			track_kind: 'progress',
+			progress: { experience_per_box: 0 }
+		})
+		expect(bonds?.progress).not.toHaveProperty('rollover')
+	})
+
+	test('keeps a special track that rolls over and earns experience', async () => {
+		const quests = {
+			label: 'quests',
+			description: 'Swearing and fulfilling vows.',
+			progress: {
+				experience_per_box: 2,
+				rollover: { experience_per_box: 1 }
+			}
+		}
+		const result = await buildRuleset({
+			...baseRules,
+			special_tracks: { quests_legacy: quests }
+		})
+
+		expect(result.data.rules?.special_tracks?.quests_legacy).toMatchObject({
+			...quests,
+			track_kind: 'progress'
+		})
+	})
+
+	test('rejects a progress special track without progress settings', async () => {
+		await expect(
+			buildRuleset({
+				...baseRules,
+				special_tracks: {
+					bonds: {
+						label: 'bonds',
+						description: 'Bonds with people and communities.'
+					}
+				}
+			})
+		).rejects.toThrow('source validation failed')
+	})
+
+	test('lets an expansion add a track type without declaring the other rules', async () => {
+		const workDir = await mkdtemp(path.join(tmpdir(), 'datasworn-build-'))
+		const sourceDir = path.join(workDir, 'source')
+		await writeMinimalExpansion(sourceDir, 'fixture', 'base', {
+			rules: {
+				tracks: {
+					scene_challenge: {
+						label: 'scene challenge',
+						track_kind: 'hybrid',
+						clock: { segment_options: [4] }
+					}
+				}
+			}
+		})
+
+		const result = await buildRulesPackage({
+			id: 'fixture',
+			type: 'expansion',
+			source: sourceDir,
+			outDir: path.join(workDir, 'out')
+		})
+
+		expect(result.data.rules?.tracks).toEqual({
+			scene_challenge: {
+				label: 'scene challenge',
+				track_kind: 'hybrid',
+				clock: { segment_options: [4] }
+			}
+		})
+		expect(result.data.rules).not.toHaveProperty('position')
+		expect(result.data.rules).not.toHaveProperty('momentum')
+	})
+})
+
+describe('challenge_rank references', () => {
+	const ranks = {
+		troublesome: { label: 'troublesome', progress_ticks: 12 },
+		epic: { label: 'epic', progress_ticks: 1 }
+	}
+	const npcs = (challenge_rank: string) => ({
+		foes: {
+			_id: 'npc_collection:fixture/foes',
+			type: 'npc_collection',
+			name: 'Foes',
+			_source: sourceInfo,
+			collections: {},
+			contents: {
+				wolf: {
+					_id: 'npc:fixture/foes/wolf',
+					type: 'npc',
+					name: 'Wolf',
+					_source: sourceInfo,
+					rank: 1,
+					challenge_rank,
+					nature: 'Animal',
+					summary: 'A hungry wolf.',
+					features: [],
+					description: 'A wolf.',
+					drives: [],
+					tactics: [],
+					variants: {}
+				}
+			}
+		}
+	})
+	const ruleset = {
+		_id: 'base',
+		type: 'ruleset',
+		rules: { challenge_ranks: ranks }
+	} as unknown as Datasworn.RulesPackage
+	const expansion = (
+		challenge_rank: string,
+		extra: Record<string, unknown> = {}
+	) =>
+		({
+			_id: 'fixture',
+			type: 'expansion',
+			ruleset: 'base',
+			npcs: npcs(challenge_rank),
+			...extra
+		}) as unknown as Datasworn.RulesPackage
+
+	test('accepts a rank the package itself declares', () => {
+		const data = {
+			_id: 'fixture',
+			type: 'ruleset',
+			rules: { challenge_ranks: ranks },
+			npcs: npcs('epic')
+		} as unknown as Datasworn.RulesPackage
+
+		expect(validateChallengeRanks(data, { fixture: data })).toEqual({
+			errors: [],
+			warnings: []
+		})
+	})
+
+	test('rejects a rank the package does not declare', () => {
+		const data = {
+			_id: 'fixture',
+			type: 'ruleset',
+			rules: { challenge_ranks: ranks },
+			npcs: npcs('legendary')
+		} as unknown as Datasworn.RulesPackage
+
+		expect(validateChallengeRanks(data, { fixture: data }).errors).toEqual([
+			'fixture: 1 challenge rank(s) not found in rules.challenge_ranks:\n  npc:fixture/foes/wolf: legendary'
+		])
+	})
+
+	test("accepts a rank that an expansion's ruleset declares", () => {
+		const data = expansion('troublesome')
+
+		expect(validateChallengeRanks(data, { fixture: data, base: ruleset })).toEqual({
+			errors: [],
+			warnings: []
+		})
+	})
+
+	test("rejects a rank that an expansion's ruleset does not declare", () => {
+		const data = expansion('legendary')
+
+		expect(
+			validateChallengeRanks(data, { fixture: data, base: ruleset }).errors
+		).toHaveLength(1)
+	})
+
+	test('accepts a rank an expansion adds for itself', () => {
+		const data = expansion('legendary', {
+			rules: {
+				challenge_ranks: { legendary: { label: 'legendary', progress_ticks: 1 } }
+			}
+		})
+
+		expect(
+			validateChallengeRanks(data, { fixture: data, base: ruleset }).errors
+		).toEqual([])
+	})
+
+	test('accepts a rank that a listed expansion declares', () => {
+		const data = expansion('legendary', {
+			expansion_dependencies: { required: ['more_ranks'] }
+		})
+		const moreRanks = {
+			_id: 'more_ranks',
+			type: 'expansion',
+			ruleset: 'base',
+			rules: {
+				challenge_ranks: { legendary: { label: 'legendary', progress_ticks: 1 } }
+			}
+		} as unknown as Datasworn.RulesPackage
+
+		expect(
+			validateChallengeRanks(data, {
+				fixture: data,
+				base: ruleset,
+				more_ranks: moreRanks
+			}).errors
+		).toEqual([])
+	})
+
+	test('ignores ranks declared by an expansion the package does not list', () => {
+		const data = expansion('legendary')
+		const moreRanks = {
+			_id: 'more_ranks',
+			type: 'expansion',
+			ruleset: 'base',
+			rules: {
+				challenge_ranks: { legendary: { label: 'legendary', progress_ticks: 1 } }
+			}
+		} as unknown as Datasworn.RulesPackage
+
+		expect(
+			validateChallengeRanks(data, {
+				fixture: data,
+				base: ruleset,
+				more_ranks: moreRanks
+			}).errors
+		).toHaveLength(1)
+	})
+
+	test('warns instead of failing when the ruleset is not loaded', () => {
+		const data = expansion('troublesome')
+		const report = validateChallengeRanks(data, { fixture: data })
+
+		expect(report.errors).toEqual([])
+		expect(report.warnings).toEqual([
+			"fixture: can't check 1 challenge rank(s) because the ruleset base isn't loaded:\n  npc:fixture/foes/wolf: troublesome"
+		])
+	})
+
+	test('builds a ruleset whose NPC uses a declared rank', async () => {
+		const workDir = await mkdtemp(path.join(tmpdir(), 'datasworn-build-'))
+		const sourceDir = path.join(workDir, 'source')
+		await writeMinimalRuleset(sourceDir, 'fixture', {
+			rules: { ...inMemoryRuleset().rules, challenge_ranks: ranks },
+			npcs: npcs('epic')
+		})
+
+		const result = await buildRulesPackage({
+			id: 'fixture',
+			type: 'ruleset',
+			source: sourceDir,
+			outDir: path.join(workDir, 'out')
+		})
+
+		expect(result.data.npcs?.foes?.contents.wolf).toMatchObject({
+			rank: 1,
+			challenge_rank: 'epic'
+		})
+	})
+
+	test('fails the build of a ruleset whose NPC uses an undeclared rank', async () => {
+		const workDir = await mkdtemp(path.join(tmpdir(), 'datasworn-build-'))
+		const sourceDir = path.join(workDir, 'source')
+		await writeMinimalRuleset(sourceDir, 'fixture', {
+			rules: { ...inMemoryRuleset().rules, challenge_ranks: ranks },
+			npcs: npcs('legendary')
+		})
+
+		await expect(
+			buildRulesPackage({
+				id: 'fixture',
+				type: 'ruleset',
+				source: sourceDir,
+				outDir: path.join(workDir, 'out')
+			})
+		).rejects.toThrow('challenge rank(s) not found in rules.challenge_ranks')
+	})
+
+	test('builds an NPC that has no challenge_rank', async () => {
+		const workDir = await mkdtemp(path.join(tmpdir(), 'datasworn-build-'))
+		const sourceDir = path.join(workDir, 'source')
+		const foes = npcs('epic')
+		const { challenge_rank: _challengeRank, ...wolf } = foes.foes.contents.wolf
+		await writeMinimalRuleset(sourceDir, 'fixture', {
+			npcs: { foes: { ...foes.foes, contents: { wolf } } }
+		})
+
+		const result = await buildRulesPackage({
+			id: 'fixture',
+			type: 'ruleset',
+			source: sourceDir,
+			outDir: path.join(workDir, 'out')
+		})
+
+		expect(result.data.npcs?.foes?.contents.wolf).not.toHaveProperty(
+			'challenge_rank'
+		)
+	})
+})
+
+describe('progress move track_type', () => {
+	const moves = (move: Record<string, unknown>) => ({
+		quest: {
+			type: 'move_category',
+			name: 'Quest Moves',
+			_source: sourceInfo,
+			contents: {
+				fulfill_your_vow: {
+					type: 'move',
+					roll_type: 'progress_roll',
+					name: 'Fulfill Your Vow',
+					_source: sourceInfo,
+					trigger: {
+						text: 'When you achieve what you believe to be the fulfillment of your vow...',
+						conditions: [
+							{
+								method: 'progress_roll',
+								roll_options: [{ using: 'progress_track' }]
+							}
+						]
+					},
+					text: 'Roll the challenge dice and compare to your progress.',
+					outcomes: {
+						strong_hit: { text: 'Your vow is fulfilled.' },
+						weak_hit: { text: 'There is more to be done.' },
+						miss: { text: 'Your vow is undone.' }
+					},
+					tracks: { category: 'Vow' },
+					...move
+				}
+			}
+		}
+	})
+
+	const vowTrack = { vow: { label: 'vow', track_kind: 'progress' } }
+
+	async function buildMove(
+		move: Record<string, unknown>,
+		tracks: Record<string, unknown> = vowTrack
+	) {
+		const workDir = await mkdtemp(path.join(tmpdir(), 'datasworn-build-'))
+		const sourceDir = path.join(workDir, 'source')
+		await writeMinimalRuleset(sourceDir, 'fixture', {
+			moves: moves(move),
+			rules: {
+				stats: {},
+				condition_meters: {},
+				impacts: {},
+				special_tracks: {},
+				tracks,
+				tags: {}
+			}
+		})
+
+		const result = await buildRulesPackage({
+			id: 'fixture',
+			type: 'ruleset',
+			source: sourceDir,
+			outDir: path.join(workDir, 'out')
+		})
+		return result.data.moves.quest?.contents.fulfill_your_vow
+	}
+
+	test('keeps the track type a progress move names', async () => {
+		expect(await buildMove({ track_type: 'vow' })).toMatchObject({
+			track_type: 'vow',
+			tracks: { category: 'Vow' }
+		})
+	})
+
+	test('builds a progress move that names no track type', async () => {
+		expect(await buildMove({})).not.toHaveProperty('track_type')
+	})
+
+	test('rejects a track type that is not a dictionary key', async () => {
+		await expect(buildMove({ track_type: 'Iron Vow' })).rejects.toThrow(
+			'source validation failed'
+		)
+	})
+
+	test('rejects a track type the ruleset does not declare', async () => {
+		await expect(buildMove({ track_type: 'journey' })).rejects.toThrow(
+			'1 track type(s) not found in rules.tracks'
+		)
+	})
+
+	const expansionMove = {
+		_id: 'fixture',
+		type: 'expansion',
+		ruleset: 'base',
+		moves: {
+			quest: {
+				_id: 'move_category:fixture/quest',
+				contents: {
+					reach_a_milestone: {
+						_id: 'move:fixture/quest/reach_a_milestone',
+						track_type: 'vow'
+					}
+				}
+			}
+		}
+	} as unknown as Datasworn.RulesPackage
+
+	test("accepts a track type that an expansion's ruleset declares", () => {
+		const base = {
+			_id: 'base',
+			type: 'ruleset',
+			rules: { tracks: vowTrack }
+		} as unknown as Datasworn.RulesPackage
+
+		expect(
+			validateTrackTypes(expansionMove, { fixture: expansionMove, base })
+		).toEqual({ errors: [], warnings: [] })
+	})
+
+	test("warns when an expansion's ruleset isn't loaded", () => {
+		const report = validateTrackTypes(expansionMove, { fixture: expansionMove })
+
+		expect(report.errors).toEqual([])
+		expect(report.warnings).toEqual([
+			"fixture: can't check 1 track type(s) because the ruleset base isn't loaded:\n  move:fixture/quest/reach_a_milestone: vow"
+		])
 	})
 })

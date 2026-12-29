@@ -59,6 +59,13 @@ const RulesPackageBase = Type.Object({
 	// name: Utils.SourceOptional(Type.Ref(Text.Label)),
 	datasworn_version: Version,
 	description: Type.Optional(Type.Ref(Text.MarkdownString)),
+	short_title: Type.Optional(
+		Type.Ref(Text.Label, {
+			description:
+				"A short display name for this package, for places where `title` is too long, such as a list of packages. It usually drops what the ruleset's name already says.",
+			examples: ['Delve', 'Starforged', 'Sundered Isles']
+		})
+	),
 	...mapValues(Type.Required(Type.Omit(SourceInfo, ['page'])).properties, (v) =>
 		Utils.setSourceOptional(v)
 	),

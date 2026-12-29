@@ -153,6 +153,48 @@ export function validateOracleCollection(
 	return true
 }
 
+/**
+ * Validate that a position rule's `order` names each of its states exactly
+ * once, and that its `starting_state` is one of them.
+ */
+export function validatePositionRule(rule: Datasworn.PositionRule): true {
+	const states = Object.keys(rule.states)
+	const unknown = rule.order.filter((key) => !states.includes(key))
+	if (unknown.length > 0)
+		throw new Error(
+			`position.order lists ${unknown.join(', ')}, which position.states doesn't declare`
+		)
+	const unordered = states.filter((key) => !rule.order.includes(key))
+	if (unordered.length > 0)
+		throw new Error(
+			`position.order leaves out ${unordered.join(', ')}, which position.states declares`
+		)
+	if (rule.starting_state != null && !states.includes(rule.starting_state))
+		throw new Error(
+			`position.starting_state is ${rule.starting_state}, which position.states doesn't declare`
+		)
+	return true
+}
+
+/**
+ * Validate that no two challenge ranks have the same `progress_ticks`, which
+ * is what orders them.
+ */
+export function validateChallengeRankOrder(
+	ranks: Record<string, Datasworn.ChallengeRankRule>
+): true {
+	const keysByTicks = new Map<number, string>()
+	for (const [key, rank] of Object.entries(ranks)) {
+		const other = keysByTicks.get(rank.progress_ticks)
+		if (other != null)
+			throw new Error(
+				`challenge_ranks.${other} and challenge_ranks.${key} both have ${rank.progress_ticks} progress_ticks, so they can't be ordered`
+			)
+		keysByTicks.set(rank.progress_ticks, key)
+	}
+	return true
+}
+
 /** Semantic validators applied after a package passes output-schema validation. */
 export const Validators = {
 	oracle_rollable: validateOracleRollable,

@@ -19,16 +19,25 @@ export {
 	validateDiceRange,
 	validateOracleCollection,
 	validateOracleRollable,
-	validateOracleRollableRow
+	validateOracleRollableRow,
+	validateChallengeRankOrder,
+	validatePositionRule
 } from './semantic-validators.js'
+export {
+	validateChallengeRanks,
+	type ChallengeRankReport
+} from './challenge-ranks.js'
+export { validateTrackTypes, type TrackTypeReport } from './track-types.js'
 export {
 	declaredExpansionDependencies,
 	validateExpansionDependencies,
 	withoutMissingOptionalTargets,
 	type ExpansionDependencyReport
 } from './expansion-dependencies.js'
+export { combineIdMaps } from './id-maps.js'
 export {
 	extractIdRefs,
 	validateIdRefs,
 	type IdRefReport
 } from './id-references.js'
+export { packageMetadata } from './package-metadata.js'
