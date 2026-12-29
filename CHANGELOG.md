@@ -137,6 +137,9 @@ rules:
 A progress move can name its track type with `track_type`, a key of
 `rules.tracks`.
 
+Builds fail when a `track_type` is not a key of `rules.tracks` in the package,
+its ruleset or an expansion it lists in `expansion_dependencies`.
+
 **Deprecated:** the move's inline `tracks` description and
 `ProgressTrackTypeInfo`. Use `track_type` instead. Both are still present.
 

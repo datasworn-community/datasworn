@@ -121,7 +121,8 @@ package instead of knowing each ruleset in advance. Alongside `stats`,
   like a scene challenge. A type with a clock has a `clock` object, whose
   `segment_options` lists the segment counts a clock may have and needs at
   least one. A progress move names the type it rolls on with `track_type`, a
-  key of `tracks`; its inline `tracks` property is deprecated.
+  key of `tracks` in the package, its ruleset or an expansion it lists in
+  `expansion_dependencies`; its inline `tracks` property is deprecated.
 - `position` describes how much control a character has over a situation:
   initiative in classic Ironsworn, position in Starforged. `states` is a
   dictionary of the states, each with a `label` and an optional `description`.

@@ -15,6 +15,7 @@ import {
 	type RulesPackageBuildResult
 } from './rules-package-builder.js'
 import { validateChallengeRanks } from '../challenge-ranks.js'
+import { validateTrackTypes } from '../track-types.js'
 import {
 	validateExpansionDependencies,
 	withoutMissingOptionalTargets
@@ -742,6 +743,11 @@ export async function buildContentPackages(
 		if (challengeRankReport.errors.length > 0)
 			throw new Error(challengeRankReport.errors.join('\n'))
 		result.warnings.push(...challengeRankReport.warnings)
+
+		const trackTypeReport = validateTrackTypes(result.data, dependencyTree)
+		if (trackTypeReport.errors.length > 0)
+			throw new Error(trackTypeReport.errors.join('\n'))
+		result.warnings.push(...trackTypeReport.warnings)
 	}
 
 	if (publicJsonOutDir != null)
