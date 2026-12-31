@@ -93,7 +93,7 @@ jobs:
 
       - name: Build
         if: github.event.pull_request.head.repo.full_name == github.event.pull_request.base.repo.full_name
-        uses: datasworn-community/.github/.github/actions/bun-build@v1.3.0
+        uses: datasworn-community/.github/.github/actions/bun-build@v1.4.0
 
       - name: Setup Node for npm publishing
         if: github.event.pull_request.head.repo.full_name == github.event.pull_request.base.repo.full_name
